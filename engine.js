@@ -1,190 +1,171 @@
 const SUPABASE_URL = 'https://vwxzfpfnmcuambkfirdm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6f9K1VWkG0ICJRrjcNdm6w_sQMoWRMP';
-const RECORD_ID = 'nikita_main_v1';
+const RECORD_ID = 'nikita_aktau_2027_v2';
+
+const DEFAULT_FINANCES = [
+  { id: 'f_mort', name: 'Ипотека родителей (ежемесячно)', spent: 0, limit: 25000 },
+  { id: 'f_sub', name: 'Интернет и подписки', spent: 0, limit: 3300 },
+  { id: 'f_debt', name: 'Текущий долг по квартире (4 400 ₽) и ЖКУ', spent: 0, limit: 15000 },
+  { id: 'f_warm', name: 'Теплые вещи на зиму', spent: 0, limit: 12500 },
+  { id: 'f_food', name: 'Еда, проезд и базовый быт', spent: 0, limit: 12000 },
+  { id: 'f_small', name: 'Мелкие радости (чай, сладкое, такси)', spent: 0, limit: 3000 }
+];
+
+const DEFAULT_FUNDS = [
+  { id: 'fd_doc', name: 'Дубликат вкладыша диплома + справки', current: 0, target: 3000 },
+  { id: 'fd_pass', name: 'Загранпаспорт на 10 лет (госпошлина)', current: 0, target: 6000 },
+  { id: 'fd_court', name: 'Суд по 1/4 мамы и нотариус 3/4', current: 0, target: 25000 },
+  { id: 'fd_flat', name: 'Капитал с продажи доли (цель минимум)', current: 0, target: 1000000 },
+  { id: 'fd_move', name: 'Отдельная копилка: билет и 1-й мес. в Актау', current: 0, target: 75000 },
+  { id: 'fd_sea', name: 'Морские сертификаты и медкомиссия РК', current: 0, target: 35000 }
+];
 
 let appState = {
-  progress: {},
-  reserves: { B: false, C: false, D: false },
-  finance: {
-    income: [15000, 35000, 1100000],
-    expenses: [
-      [25000, 0, 0, 0],
-      [3300, 0, 0, 0],
-      [4400, 1500, 1500, 1500],
-      [6000, 6500, 0, 0],
-      [3000, 3000, 3000, 3000],
-      [1500, 1500, 1500, 1500],
-      [5000, 5000, 5000, 5000]
-    ],
-    funds: [0, 0, 0, 0, 0, 0]
-  },
-  rhythm: {
-    hours: [2, 1.5, 1, 8]
-  },
-  soundEnabled: true
+  tasks: {},
+  protocols: { proto_b: false, proto_c: false, proto_d: false },
+  finances: JSON.parse(JSON.stringify(DEFAULT_FINANCES)),
+  funds: JSON.parse(JSON.stringify(DEFAULT_FUNDS)),
+  soundEnabled: true,
+  activeTab: 'roadmap'
 };
 
-// --- Японский киберпанк-синтезатор (Кото / Сямисэн + кибер-бас) ---
 let audioCtx = null;
-
-function ensureAudio() {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
-}
-
-function playKotoPluck(freq, time, duration, volume) {
-  const osc1 = audioCtx.createOscillator();
-  const osc2 = audioCtx.createOscillator();
-  const filter = audioCtx.createBiquadFilter();
-  const gain = audioCtx.createGain();
-
-  osc1.type = 'sawtooth';
-  osc2.type = 'triangle';
-  osc1.frequency.setValueAtTime(freq, time);
-  osc2.frequency.setValueAtTime(freq * 2.003, time);
-
-  // Легкий японский бенд струны вверх
-  osc1.frequency.exponentialRampToValueAtTime(freq * 1.018, time + 0.08);
-  osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.25);
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(freq * 6, time);
-  filter.frequency.exponentialRampToValueAtTime(freq * 1.4, time + duration);
-
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(volume, time + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0008, time + duration);
-
-  osc1.connect(filter);
-  osc2.connect(filter);
-  filter.connect(gain);
-  gain.connect(audioCtx.destination);
-
-  osc1.start(time);
-  osc2.start(time);
-  osc1.stop(time + duration + 0.05);
-  osc2.stop(time + duration + 0.05);
-}
-
-function playCyberBass(freq, time, duration, volume) {
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, time);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, time + duration);
-
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(volume, time + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(time);
-  osc.stop(time + duration + 0.05);
-}
 
 function playCyberSound(type = 'step') {
   if (!appState.soundEnabled) return;
   try {
-    ensureAudio();
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
-    // Пентатоника Хира-дзёси (японский лад: D4, E4, F4, A4, Bb4, D5, E5, A5)
+
     if (type === 'complete') {
-      playCyberBass(73.42, now, 0.75, 0.35);
-      playKotoPluck(293.66, now, 0.65, 0.28);
-      playKotoPluck(349.23, now + 0.09, 0.65, 0.28);
-      playKotoPluck(440.00, now + 0.18, 0.75, 0.30);
-      playKotoPluck(587.33, now + 0.27, 0.95, 0.34);
-    } else if (type === 'toggle') {
-      playCyberBass(110.00, now, 0.35, 0.22);
-      playKotoPluck(440.00, now, 0.4, 0.24);
-      playKotoPluck(587.33, now + 0.08, 0.45, 0.24);
+      // Японская пентатоника (кото/сямисэн) + глубокий кибер-бас
+      const notes = [293.66, 329.63, 440.00, 587.33, 659.25];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.055);
+        gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.055 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.055);
+        osc.stop(now + idx * 0.055 + 0.6);
+      });
+
+      const sub = audioCtx.createOscillator();
+      const subGain = audioCtx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(73.42, now);
+      sub.frequency.exponentialRampToValueAtTime(36.71, now + 0.65);
+      subGain.gain.setValueAtTime(0.28, now);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+      sub.connect(subGain);
+      subGain.connect(audioCtx.destination);
+      sub.start(now);
+      sub.stop(now + 0.72);
     } else {
-      playKotoPluck(587.33, now, 0.22, 0.18);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.09);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
     }
   } catch (e) {}
 }
 
-// --- Цветовая шкала прогресса ---
-function getProgressColor(pct) {
-  if (pct <= 30) {
-    const t = pct / 30;
-    const r = Math.round(180 + t * 75);
-    const g = Math.round(25 + t * 35);
-    const b = Math.round(45 + t * 25);
-    return `rgb(${r}, ${g}, ${b})`;
-  } else if (pct <= 69) {
-    const t = (pct - 30) / 39;
-    const r = Math.round(230 + t * 25);
-    const g = Math.round(145 + t * 65);
-    const b = Math.round(15 + t * 25);
-    return `rgb(${r}, ${g}, ${b})`;
-  } else {
-    const t = (pct - 69) / 31;
-    const r = Math.round(20 - t * 10);
-    const g = Math.round(170 + t * 85);
-    const b = Math.round(105 + t * 55);
-    return `rgb(${r}, ${g}, ${b})`;
-  }
+function getZoneColor(pct) {
+  if (pct < 31) return '#ff3b5c';
+  if (pct < 70) return '#ffb703';
+  return '#00f59b';
 }
 
-// --- Облачная синхронизация Supabase ---
-let syncTimeout = null;
-function setSyncBadge(status, text) {
-  const badge = document.getElementById('syncBadge');
-  if (!badge) return;
-  badge.className = 'sync-badge ' + status;
-  badge.textContent = text;
+function getEvolutionTitle(pct) {
+  if (pct < 15) return 'Руины и спящая сакура (Старт)';
+  if (pct < 31) return 'Пробуждение неона (База собрана)';
+  if (pct < 55) return 'Первые бутоны сакуры (Перелом)';
+  if (pct < 75) return 'Восстановление горизонта (Выход на финиш)';
+  if (pct < 90) return 'Почти полный расцвет (Чемоданное настроение)';
+  return 'ПОЛНЫЙ РАСЦВЕТ САКУРЫ // ДОРОГА В АКТАУ ОТКРЫТА';
 }
 
-async function loadFromCloud() {
-  const local = localStorage.getItem('aktau_tracker_v2');
-  if (local) {
-    try {
-      const parsed = JSON.parse(local);
-      appState = { ...appState, ...parsed };
-    } catch (e) {}
-  }
+function calculateProgress() {
+  let totalWeighted = 0;
+  let completedTasks = 0;
+  let totalTasks = 0;
+  const moduleStats = {};
 
-  try {
-    setSyncBadge('syncing', '↻ SYNCING...');
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.${RECORD_ID}&select=payload`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
+  ROADMAP_MODULES.forEach(mod => {
+    let modSum = 0;
+    let modCount = 0;
+    mod.groups.forEach(grp => {
+      grp.tasks.forEach(t => {
+        const val = Number(appState.tasks[t.id] || 0);
+        modSum += val;
+        modCount += 1;
+        totalTasks += 1;
+        if (val >= 100) completedTasks += 1;
+      });
     });
-    if (res.ok) {
-      const rows = await res.json();
-      if (rows && rows.length > 0 && rows[0].payload) {
-        appState = { ...appState, ...rows[0].payload };
-        localStorage.setItem('aktau_tracker_v2', JSON.stringify(appState));
-      } else {
-        await saveToCloudNow();
-      }
-      setSyncBadge('ok', '● CLOUD SYNC OK');
-    } else {
-      setSyncBadge('local', '● LOCAL MODE');
-    }
-  } catch (err) {
-    setSyncBadge('local', '● LOCAL MODE');
-  }
-  renderAll();
+    const modPct = modCount > 0 ? modSum / modCount : 0;
+    moduleStats[mod.id] = {
+      pct: modPct,
+      contribution: (modPct * mod.weight) / 100
+    };
+    totalWeighted += (modPct * mod.weight) / 100;
+  });
+
+  const protoStats = {};
+  RESERVE_PROTOCOLS.forEach(p => {
+    let pSum = 0;
+    p.tasks.forEach(t => {
+      pSum += Number(appState.tasks[t.id] || 0);
+    });
+    protoStats[p.id] = p.tasks.length > 0 ? pSum / p.tasks.length : 0;
+  });
+
+  return {
+    totalPct: Math.min(100, Math.max(0, totalWeighted)),
+    completedTasks,
+    totalTasks,
+    moduleStats,
+    protoStats
+  };
 }
 
-function scheduleSave() {
-  localStorage.setItem('aktau_tracker_v2', JSON.stringify(appState));
-  clearTimeout(syncTimeout);
-  syncTimeout = setTimeout(saveToCloudNow, 500);
+function setSyncBadge(state, text) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.className = 'sync-badge ' + state;
+  el.textContent = text;
 }
 
-async function saveToCloudNow() {
+function saveLocal() {
   try {
-    setSyncBadge('syncing', '↻ SYNCING...');
+    localStorage.setItem('aktau_tracker_v2', JSON.stringify(appState));
+  } catch (e) {}
+}
+
+let saveTimer = null;
+function scheduleSave() {
+  saveLocal();
+  setSyncBadge('sync-wait', '↻ SYNCING...');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(pushToCloud, 500);
+}
+
+async function pushToCloud() {
+  try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state`, {
       method: 'POST',
       headers: {
@@ -200,429 +181,341 @@ async function saveToCloudNow() {
       })
     });
     if (res.ok) {
-      setSyncBadge('ok', '● CLOUD SYNC OK');
+      setSyncBadge('sync-ok', '● CLOUD SYNC OK');
     } else {
-      setSyncBadge('error', '● SYNC ERROR');
+      setSyncBadge('sync-local', '● LOCAL MODE');
     }
   } catch (e) {
-    setSyncBadge('local', '● LOCAL MODE');
+    setSyncBadge('sync-local', '● LOCAL MODE');
   }
 }
 
-// --- Расчеты процентов ---
-function calcModuleProgress(mod) {
-  let totalTasks = 0;
-  let sumVal = 0;
-  mod.groups.forEach(g => {
-    g.tasks.forEach(t => {
-      totalTasks++;
-      sumVal += (appState.progress[t.id] || 0) / 100;
+async function loadFromCloud() {
+  try {
+    const localRaw = localStorage.getItem('aktau_tracker_v2');
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw);
+      appState = { ...appState, ...parsed };
+    }
+  } catch (e) {}
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.${RECORD_ID}&select=payload`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
     });
-  });
-  return totalTasks > 0 ? (sumVal / totalTasks) * 100 : 0;
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0 && rows[0].payload) {
+        appState = { ...appState, ...rows[0].payload };
+        saveLocal();
+        setSyncBadge('sync-ok', '● CLOUD SYNC OK');
+      } else {
+        setSyncBadge('sync-ok', '● CLOUD SYNC OK');
+        pushToCloud();
+      }
+    } else {
+      setSyncBadge('sync-local', '● LOCAL MODE');
+    }
+  } catch (e) {
+    setSyncBadge('sync-local', '● LOCAL MODE');
+  }
+  renderAll();
 }
 
-function calcTotalChance() {
-  let mainScore = 0;
-  let closedTasks = 0;
-  let totalTasks = 0;
-
-  TRACKER_DATA.modules.forEach(mod => {
-    const modPct = calcModuleProgress(mod);
-    mainScore += (modPct / 100) * mod.weight;
-    mod.groups.forEach(g => {
-      g.tasks.forEach(t => {
-        totalTasks++;
-        if ((appState.progress[t.id] || 0) >= 100) closedTasks++;
-      });
-    });
-  });
-
-  if (appState.reserves.B) {
-    const bPct = calcModuleProgress(TRACKER_DATA.reserves[0]);
-    mainScore = Math.min(100, mainScore * 0.85 + bPct * 0.15);
-  }
-  if (appState.reserves.C) {
-    const cPct = calcModuleProgress(TRACKER_DATA.reserves[1]);
-    mainScore = Math.min(100, mainScore * 0.85 + cPct * 0.15);
-  }
-  if (appState.reserves.D) {
-    const dPct = calcModuleProgress(TRACKER_DATA.reserves[2]);
-    mainScore = Math.min(100, mainScore * 0.85 + dPct * 0.15);
-  }
-
-  return {
-    pct: Math.round(mainScore * 10) / 10,
-    closedTasks,
-    totalTasks
-  };
+function makeRingSVG(pct, size = 120, stroke = 10) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (pct / 100) * c;
+  const color = getZoneColor(pct);
+  return `
+    <svg width="${size}" height="${size}" class="ring-svg" viewBox="0 0 ${size} ${size}">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,0.08)" stroke-width="${stroke}" fill="none" />
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none"
+        stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"
+        transform="rotate(-90 ${size/2} ${size/2})"
+        style="transition: stroke-dashoffset 0.35s ease, stroke 0.35s ease; filter: drop-shadow(0 0 6px ${color});" />
+      <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="#ffffff"
+        font-size="${size * 0.22}px" font-weight="800" font-family="system-ui, sans-serif">${pct.toFixed(size > 80 ? 1 : 0)}%</text>
+    </svg>
+  `;
 }
 
-let currentVisualPct = 0;
-
-// --- Рендер интерфейса ---
 function renderAll() {
-  const { pct, closedTasks, totalTasks } = calcTotalChance();
-  currentVisualPct = pct;
+  const stats = calculateProgress();
+  window.CURRENT_EVOLUTION_PCT = stats.totalPct;
 
-  const mainColor = getProgressColor(pct);
-  const ring = document.getElementById('mainRing');
-  const ringText = document.getElementById('mainPctText');
-  const statusText = document.getElementById('evolutionStatus');
+  const mainRing = document.getElementById('main-ring-box');
+  if (mainRing) mainRing.innerHTML = makeRingSVG(stats.totalPct, 136, 12);
 
-  if (ring) {
-    ring.style.background = `conic-gradient(${mainColor} ${pct * 3.6}deg, rgba(255,255,255,0.08) 0deg)`;
-    ring.style.boxShadow = `0 0 32px ${mainColor}55`;
-  }
-  if (ringText) {
-    ringText.textContent = `${pct.toFixed(1)}%`;
-    ringText.style.color = mainColor;
-  }
-  if (statusText) {
-    if (pct < 25) statusText.textContent = 'Руины и спящая сакура (Старт)';
-    else if (pct < 55) statusText.textContent = 'Восстановление неона и первые бутоны';
-    else if (pct < 85) statusText.textContent = 'Город ожил • Активное цветение сакуры';
-    else statusText.textContent = 'Пышная сакура и сияющий мегаполис (Готов!)';
-    statusText.style.color = mainColor;
+  const mainPctText = document.getElementById('main-pct-text');
+  if (mainPctText) {
+    mainPctText.textContent = `${stats.totalPct.toFixed(1)}% ШАНС ПЕРЕЕЗДА`;
+    mainPctText.style.color = getZoneColor(stats.totalPct);
   }
 
-  const closedEl = document.getElementById('closedTasksStat');
-  if (closedEl) closedEl.textContent = `${closedTasks} / ${totalTasks}`;
+  const evoTitle = document.getElementById('evo-title');
+  if (evoTitle) {
+    evoTitle.textContent = getEvolutionTitle(stats.totalPct);
+    evoTitle.style.color = getZoneColor(stats.totalPct);
+  }
 
-  const activeRes = [];
-  if (appState.reserves.B) activeRes.push('План Б (1/2)');
-  if (appState.reserves.C) activeRes.push('План В (Без 1M)');
-  if (appState.reserves.D) activeRes.push('План Г (2028)');
-  const resEl = document.getElementById('activeReserveStat');
-  if (resEl) resEl.textContent = activeRes.length ? activeRes.join(', ') : 'Основной план (3/4 + 1M ₽)';
+  const stepsCounter = document.getElementById('steps-counter');
+  if (stepsCounter) stepsCounter.textContent = `${stats.completedTasks} / ${stats.totalTasks}`;
 
-  const soundBtn = document.getElementById('soundBtn');
+  const activeProtoLabel = document.getElementById('active-proto-label');
+  if (activeProtoLabel) {
+    const activeNames = RESERVE_PROTOCOLS.filter(p => appState.protocols[p.id]).map(p => p.title.split(':')[0]);
+    activeProtoLabel.textContent = activeNames.length ? `АКТИВЕН РЕЗЕРВ: ${activeNames.join(', ')}` : 'Основной маршрут (3/4 + 1M ₽)';
+  }
+
+  const soundBtn = document.getElementById('sound-toggle');
   if (soundBtn) soundBtn.textContent = appState.soundEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
 
-  renderRoadmap();
-  renderFinance();
+  renderRoadmap(stats);
+  renderFinances();
   renderRhythm();
 }
 
-function renderRoadmap() {
-  const container = document.getElementById('modulesContainer');
+function updateTaskValue(taskId, rawVal) {
+  let val = Number(rawVal);
+  if (isNaN(val)) val = 0;
+  if (val > 0 && val <= 1 && String(rawVal).includes('.')) val = Math.round(val * 100);
+  val = Math.max(0, Math.min(100, Math.round(val)));
+  const prev = Number(appState.tasks[taskId] || 0);
+  appState.tasks[taskId] = val;
+  if (val === 100 && prev < 100) {
+    playCyberSound('complete');
+  } else if (val !== prev) {
+    playCyberSound('step');
+  }
+  renderAll();
+  scheduleSave();
+}
+
+function renderRoadmap(stats) {
+  const container = document.getElementById('modules-container');
   if (!container) return;
-  container.innerHTML = '';
+  let html = '';
 
-  TRACKER_DATA.modules.forEach(mod => {
-    const modPct = calcModuleProgress(mod);
-    const modColor = getProgressColor(modPct);
-    const contrib = ((modPct / 100) * mod.weight).toFixed(1);
-
-    const card = document.createElement('div');
-    card.className = 'module-card';
-    card.innerHTML = `
-      <div class="module-header" onclick="this.parentElement.classList.toggle('collapsed')">
-        <div class="module-title-wrap">
-          <div class="mini-ring" style="background: conic-gradient(${modColor} ${modPct * 3.6}deg, rgba(255,255,255,0.08) 0deg);">
-            <span style="color:${modColor}">${Math.round(modPct)}%</span>
-          </div>
-          <div>
+  ROADMAP_MODULES.forEach(mod => {
+    const mStat = stats.moduleStats[mod.id];
+    const color = getZoneColor(mStat.pct);
+    html += `
+      <div class="module-card" style="border-left: 4px solid ${color};">
+        <div class="module-header">
+          <div class="module-ring">${makeRingSVG(mStat.pct, 62, 6)}</div>
+          <div class="module-info">
             <div class="module-title">${mod.title}</div>
-            <div class="module-sub">Вес в общем шансе: <b>${mod.weight}%</b> • Вклад сейчас: <b style="color:${modColor}">${contrib}%</b></div>
+            <div class="module-meta">Вес в общем шансе: <b>${mod.weight}%</b> • Вклад сейчас: <b style="color:${color}">${mStat.contribution.toFixed(1)}%</b></div>
           </div>
         </div>
-        <div class="chevron">▲</div>
-      </div>
-      <div class="module-body"></div>
+        <div class="module-body">
     `;
 
-    const body = card.querySelector('.module-body');
-    mod.groups.forEach(group => {
-      const gDiv = document.createElement('div');
-      gDiv.className = 'subgroup';
-      gDiv.innerHTML = `<div class="subgroup-title">${group.title}</div>`;
-
-      group.tasks.forEach(task => {
-        const val = appState.progress[task.id] || 0;
-        const tColor = getProgressColor(val);
-        const row = document.createElement('div');
-        row.className = 'task-row' + (val >= 100 ? ' done' : '');
-        row.innerHTML = `
-          <div class="task-info">
-            <div class="task-name">${task.name}</div>
-            <div class="task-meta">
-              <span class="badge-date">📅 ${task.deadline}</span>
-              <span class="badge-win">⏱ ${task.window}</span>
-            </div>
-          </div>
-          <div class="task-controls">
-            <input type="range" min="0" max="100" step="5" value="${val}" style="accent-color:${tColor}"
-              oninput="updateTask('${task.id}', this.value, false)" onchange="updateTask('${task.id}', this.value, true)">
-            <input type="number" min="0" max="100" value="${val}" class="num-input"
-              onchange="updateTask('${task.id}', this.value, true)">
-            <button class="btn-100" onclick="toggleTask100('${task.id}')">${val >= 100 ? '✓' : '100%'}</button>
-          </div>
-        `;
-        gDiv.appendChild(row);
-      });
-      body.appendChild(gDiv);
-    });
-    container.appendChild(card);
-  });
-
-  // Резервные протоколы
-  const resContainer = document.getElementById('reservesContainer');
-  if (resContainer) {
-    resContainer.innerHTML = '';
-    TRACKER_DATA.reserves.forEach(resMod => {
-      const isOn = !!appState.reserves[resMod.code];
-      const rPct = calcModuleProgress(resMod);
-      const rColor = getProgressColor(rPct);
-
-      const rCard = document.createElement('div');
-      rCard.className = 'module-card reserve-card' + (isOn ? ' active' : '');
-      rCard.innerHTML = `
-        <div class="module-header">
-          <div class="module-title-wrap">
-            <div class="mini-ring" style="background: conic-gradient(${rColor} ${rPct * 3.6}deg, rgba(255,255,255,0.08) 0deg);">
-              <span style="color:${rColor}">${Math.round(rPct)}%</span>
-            </div>
-            <div>
-              <div class="module-title">${resMod.title}</div>
-              <div class="module-sub">${resMod.desc}</div>
-            </div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" ${isOn ? 'checked' : ''} onchange="toggleReserve('${resMod.code}', this.checked)">
-            <span class="slider-switch"></span>
-          </label>
-        </div>
-        <div class="module-body"></div>
-      `;
-
-      const body = rCard.querySelector('.module-body');
-      resMod.groups.forEach(group => {
-        const gDiv = document.createElement('div');
-        gDiv.className = 'subgroup';
-        group.tasks.forEach(task => {
-          const val = appState.progress[task.id] || 0;
-          const tColor = getProgressColor(val);
-          const row = document.createElement('div');
-          row.className = 'task-row' + (val >= 100 ? ' done' : '');
-          row.innerHTML = `
-            <div class="task-info">
-              <div class="task-name">${task.name}</div>
-              <div class="task-meta">
-                <span class="badge-date">📅 ${task.deadline}</span>
-                <span class="badge-win">⏱ ${task.window}</span>
+    mod.groups.forEach(grp => {
+      html += `<div class="subgroup-box"><div class="subgroup-title">${grp.title}</div>`;
+      grp.tasks.forEach(t => {
+        const val = Number(appState.tasks[t.id] || 0);
+        const tColor = getZoneColor(val);
+        html += `
+          <div class="task-row ${val === 100 ? 'task-done' : ''}">
+            <div class="task-main">
+              <div class="task-text">${t.text}</div>
+              <div class="task-tags">
+                <span class="tag-date">📅 ${t.deadline}</span>
+                <span class="tag-win">⏱ ${t.window}</span>
               </div>
             </div>
             <div class="task-controls">
-              <input type="range" min="0" max="100" step="5" value="${val}" style="accent-color:${tColor}"
-                oninput="updateTask('${task.id}', this.value, false)" onchange="updateTask('${task.id}', this.value, true)">
-              <input type="number" min="0" max="100" value="${val}" class="num-input"
-                onchange="updateTask('${task.id}', this.value, true)">
-              <button class="btn-100" onclick="toggleTask100('${task.id}')">${val >= 100 ? '✓' : '100%'}</button>
+              <input type="range" min="0" max="100" value="${val}" class="cyber-slider"
+                style="accent-color:${tColor};"
+                oninput="updateTaskValue('${t.id}', this.value)" />
+              <input type="number" min="0" max="100" value="${val}" class="cyber-num"
+                onchange="updateTaskValue('${t.id}', this.value)" />
+              <button class="btn-done ${val === 100 ? 'active' : ''}"
+                onclick="updateTaskValue('${t.id}', ${val === 100 ? 0 : 100})">100%</button>
             </div>
-          `;
-          gDiv.appendChild(row);
-        });
-        body.appendChild(gDiv);
+          </div>
+        `;
       });
-      resContainer.appendChild(rCard);
+      html += `</div>`;
     });
-  }
-}
 
-window.updateTask = function(id, rawVal, shouldSave) {
-  let val = Math.max(0, Math.min(100, Number(rawVal) || 0));
-  const prev = appState.progress[id] || 0;
-  appState.progress[id] = val;
-  if (shouldSave) {
-    if (val >= 100 && prev < 100) playCyberSound('complete');
-    else if (val !== prev) playCyberSound('step');
-    scheduleSave();
-  }
-  renderAll();
-};
-
-window.toggleTask100 = function(id) {
-  const prev = appState.progress[id] || 0;
-  const next = prev >= 100 ? 0 : 100;
-  appState.progress[id] = next;
-  playCyberSound(next === 100 ? 'complete' : 'step');
-  scheduleSave();
-  renderAll();
-};
-
-window.toggleReserve = function(code, checked) {
-  appState.reserves[code] = checked;
-  playCyberSound('toggle');
-  scheduleSave();
-  renderAll();
-};
-
-// --- Вкладка Финансы ---
-function renderFinance() {
-  const incContainer = document.getElementById('incomeList');
-  const expBody = document.getElementById('expenseTableBody');
-  const fundsContainer = document.getElementById('fundsGrid');
-  if (!incContainer || !expBody || !fundsContainer) return;
-
-  let totalInc = 0;
-  incContainer.innerHTML = '';
-  TRACKER_DATA.financeTemplate.income.forEach((item, idx) => {
-    const val = Number(appState.finance.income[idx]) || 0;
-    totalInc += val;
-    const div = document.createElement('div');
-    div.className = 'fin-row';
-    div.innerHTML = `
-      <span>${item.name}</span>
-      <input type="number" class="fin-input" value="${val}" onchange="updateFinance('income', ${idx}, null, this.value)">
-    `;
-    incContainer.appendChild(div);
+    html += `</div></div>`;
   });
 
-  let totalExp = 0;
-  expBody.innerHTML = '';
-  TRACKER_DATA.financeTemplate.expenses.forEach((item, idx) => {
-    const weeks = appState.finance.expenses[idx] || [0, 0, 0, 0];
-    const sum = weeks.reduce((a, b) => a + (Number(b) || 0), 0);
-    totalExp += sum;
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${item.name}</td>
-      <td>${item.limit.toLocaleString('ru-RU')} ₽</td>
-      ${[0, 1, 2, 3].map(w => `
-        <td><input type="number" class="fin-input small" value="${weeks[w] || 0}"
-          onchange="updateFinance('expenses', ${idx}, ${w}, this.value)"></td>
-      `).join('')}
-      <td><b>${sum.toLocaleString('ru-RU')} ₽</b></td>
-    `;
-    expBody.appendChild(tr);
-  });
+  container.innerHTML = html;
 
-  const balEl = document.getElementById('financeBalance');
-  if (balEl) {
-    const bal = totalInc - totalExp;
-    balEl.innerHTML = `Доходы: <b>${totalInc.toLocaleString('ru-RU')} ₽</b> • Расходы: <b>${totalExp.toLocaleString('ru-RU')} ₽</b> • Свободный остаток: <b style="color:${bal >= 0 ? '#00ff9d' : '#ff4d6d'}">${bal.toLocaleString('ru-RU')} ₽</b>`;
-  }
-
-  fundsContainer.innerHTML = '';
-  TRACKER_DATA.financeTemplate.funds.forEach((f, idx) => {
-    const cur = Number(appState.finance.funds[idx]) || 0;
-    const pct = Math.min(100, Math.round((cur / f.target) * 100));
-    const color = getProgressColor(pct);
-    const card = document.createElement('div');
-    card.className = 'fund-card';
-    card.innerHTML = `
-      <div class="fund-top">
-        <div class="mini-ring" style="background: conic-gradient(${color} ${pct * 3.6}deg, rgba(255,255,255,0.08) 0deg);">
-          <span style="color:${color}">${pct}%</span>
+  const protoContainer = document.getElementById('protocols-container');
+  if (!protoContainer) return;
+  let pHtml = '';
+  RESERVE_PROTOCOLS.forEach(p => {
+    const isOn = !!appState.protocols[p.id];
+    const pPct = stats.protoStats[p.id];
+    const pColor = getZoneColor(pPct);
+    pHtml += `
+      <div class="protocol-card ${isOn ? 'proto-active' : ''}">
+        <div class="proto-header">
+          <div class="proto-left">
+            ${makeRingSVG(pPct, 54, 5)}
+            <div>
+              <div class="proto-title">${p.title}</div>
+              <div class="proto-desc">${p.desc}</div>
+            </div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" ${isOn ? 'checked' : ''} onchange="toggleProtocol('${p.id}', this.checked)">
+            <span class="slider-round"></span>
+          </label>
         </div>
-        <div>
-          <div class="fund-name">${f.name}</div>
-          <div class="fund-target">Цель: ${f.target.toLocaleString('ru-RU')} ₽</div>
-        </div>
-      </div>
-      <div class="fund-input-wrap">
-        <span>Накоплено (₽):</span>
-        <input type="number" class="fin-input" value="${cur}" onchange="updateFinance('funds', ${idx}, null, this.value)">
+        ${isOn ? `
+          <div class="proto-tasks">
+            ${p.tasks.map(t => {
+              const val = Number(appState.tasks[t.id] || 0);
+              return `
+                <div class="task-row ${val === 100 ? 'task-done' : ''}">
+                  <div class="task-main">
+                    <div class="task-text">${t.text}</div>
+                    <div class="task-tags"><span class="tag-date">📅 ${t.deadline}</span></div>
+                  </div>
+                  <div class="task-controls">
+                    <input type="range" min="0" max="100" value="${val}" class="cyber-slider"
+                      oninput="updateTaskValue('${t.id}', this.value)" />
+                    <input type="number" min="0" max="100" value="${val}" class="cyber-num"
+                      onchange="updateTaskValue('${t.id}', this.value)" />
+                    <button class="btn-done ${val === 100 ? 'active' : ''}"
+                      onclick="updateTaskValue('${t.id}', ${val === 100 ? 0 : 100})">100%</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
-    fundsContainer.appendChild(card);
   });
+  protoContainer.innerHTML = pHtml;
 }
 
-window.updateFinance = function(section, idx, subIdx, val) {
-  const num = Number(val) || 0;
-  if (section === 'expenses') {
-    appState.finance.expenses[idx][subIdx] = num;
-  } else {
-    appState.finance[section][idx] = num;
-  }
+function toggleProtocol(id, checked) {
+  appState.protocols[id] = checked;
+  playCyberSound(checked ? 'complete' : 'step');
+  renderAll();
+  scheduleSave();
+}
+
+function updateFinance(idx, field, val) {
+  appState.finances[idx][field] = Math.max(0, Number(val) || 0);
+  renderFinances();
+  scheduleSave();
+}
+
+function updateFund(idx, field, val) {
+  appState.funds[idx][field] = Math.max(0, Number(val) || 0);
   playCyberSound('step');
+  renderFinances();
   scheduleSave();
-  renderFinance();
-};
+}
 
-// --- Вкладка Режим 8 дней ---
+function renderFinances() {
+  const finBox = document.getElementById('finance-list');
+  const fundBox = document.getElementById('funds-list');
+  if (!finBox || !fundBox) return;
+
+  let totalSpent = 0;
+  let totalLimit = 0;
+  finBox.innerHTML = appState.finances.map((f, i) => {
+    totalSpent += f.spent;
+    totalLimit += f.limit;
+    const pct = f.limit > 0 ? Math.min(100, (f.spent / f.limit) * 100) : 0;
+    return `
+      <div class="fin-row">
+        <div class="fin-name">${f.name}</div>
+        <div class="fin-inputs">
+          <label>Факт ₽: <input type="number" value="${f.spent}" onchange="updateFinance(${i}, 'spent', this.value)" /></label>
+          <label>Лимит ₽: <input type="number" value="${f.limit}" onchange="updateFinance(${i}, 'limit', this.value)" /></label>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%; background:${pct > 100 ? '#ff3b5c' : '#00f59b'};"></div></div>
+      </div>
+    `;
+  }).join('') + `<div class="fin-summary">Итого расходы за цикл: <b>${totalSpent.toLocaleString()} ₽</b> из <b>${totalLimit.toLocaleString()} ₽</b> (Остаток лимита: <b>${(totalLimit - totalSpent).toLocaleString()} ₽</b>)</div>`;
+
+  fundBox.innerHTML = appState.funds.map((fd, i) => {
+    const pct = fd.target > 0 ? Math.min(100, (fd.current / fd.target) * 100) : 0;
+    const color = getZoneColor(pct);
+    return `
+      <div class="fund-card">
+        <div class="fund-top">
+          ${makeRingSVG(pct, 58, 5)}
+          <div class="fund-info">
+            <div class="fund-title">${fd.name}</div>
+            <div class="fin-inputs">
+              <label>Накоплено ₽: <input type="number" value="${fd.current}" onchange="updateFund(${i}, 'current', this.value)" /></label>
+              <label>Цель ₽: <input type="number" value="${fd.target}" onchange="updateFund(${i}, 'target', this.value)" /></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderRhythm() {
-  const cycleGrid = document.getElementById('cycleGrid');
-  const trackerDiv = document.getElementById('rhythmTracker');
-  if (!cycleGrid || !trackerDiv) return;
+  const box = document.getElementById('rhythm-box');
+  if (!box || box.innerHTML.trim() !== '') return;
+  box.innerHTML = `
+    <div class="rhythm-grid">
+      <div class="rhythm-card">
+        <h3>Дни 1–2 и 5–6: Рабочие смены (0 ч на задачи)</h3>
+        <p>Развозка 07:20 / 19:20 → Смена 10,5 ч → Дом → Сон. В эти дни трекер не требует никаких дел — только работа и восстановление.</p>
+      </div>
+      <div class="rhythm-card green-border">
+        <h3>Окно А (2,5 дня после дневных смен — Боевое окно)</h3>
+        <p>~30 часов бодрствования. Все поездки в госучреждения (колледж Малиновского 7, МФЦ, суд с мамой, нотариус), звонки по работе, 45 мин английского и 40 мин теории дизелей.</p>
+      </div>
+      <div class="rhythm-card yellow-border">
+        <h3>Окно Б (1,5 дня после ночных смен — Зона разгрузки)</h3>
+        <p>Половина первого дня уходит на отсып с 08:30. Никаких судов и МФЦ! Только сон, игры (S.T.A.L.K.E.R., Cyberpunk, Minecraft) и 20–30 мин легкого английского на фоне.</p>
+      </div>
+    </div>
+  `;
+}
 
-  cycleGrid.innerHTML = '';
-  TRACKER_DATA.rhythmTemplate.cycle.forEach(d => {
-    const card = document.createElement('div');
-    card.className = 'cycle-card ' + d.type;
-    card.innerHTML = `
-      <div class="cycle-day">${d.day}</div>
-      <div class="cycle-mode">${d.mode}</div>
-      <div class="cycle-desc">${d.desc}</div>
-    `;
-    cycleGrid.appendChild(card);
+function switchTab(tabName) {
+  appState.activeTab = tabName;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+}
+
+function toggleSound() {
+  appState.soundEnabled = !appState.soundEnabled;
+  if (appState.soundEnabled) playCyberSound('step');
+  renderAll();
+  scheduleSave();
+}
+
+function copyCodeForAI() {
+  const stats = calculateProgress();
+  const payload = JSON.stringify({
+    totalPct: Number(stats.totalPct.toFixed(2)),
+    completed: `${stats.completedTasks}/${stats.totalTasks}`,
+    protocols: appState.protocols,
+    tasks: appState.tasks,
+    funds: appState.funds
   });
-
-  trackerDiv.innerHTML = '';
-  TRACKER_DATA.rhythmTemplate.weeklyTargets.forEach((t, idx) => {
-    const fact = Number(appState.rhythm.hours[idx]) || 0;
-    const pct = Math.min(100, Math.round((fact / t.target) * 100));
-    const color = getProgressColor(pct);
-    const row = document.createElement('div');
-    row.className = 'rhythm-row';
-    row.innerHTML = `
-      <div class="rhythm-info">
-        <b>${t.name}</b>
-        <span>Норма за 8-дневный цикл: ${t.target} ч • Выполнено: <b style="color:${color}">${pct}%</b></span>
-      </div>
-      <div class="rhythm-ctrl">
-        <input type="number" step="0.5" min="0" class="fin-input small" value="${fact}" onchange="updateRhythm(${idx}, this.value)">
-        <span>ч</span>
-      </div>
-    `;
-    trackerDiv.appendChild(row);
+  navigator.clipboard.writeText(payload).then(() => {
+    alert('Код прогресса скопирован! Вставь его в чат ИИ для обновления структуры или добавления целей.');
+  }).catch(() => {
+    prompt('Скопируй этот код вручную:', payload);
   });
 }
 
-window.updateRhythm = function(idx, val) {
-  appState.rhythm.hours[idx] = Number(val) || 0;
-  playCyberSound('step');
-  scheduleSave();
-  renderRhythm();
-};
-
-// --- Навигация и кнопки ---
-window.switchTab = function(tabName, btn) {
-  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-  const target = document.getElementById('tab-' + tabName);
-  if (target) target.classList.add('active');
-  if (btn) btn.classList.add('active');
-  playCyberSound('step');
-};
-
-window.toggleSound = function() {
-  appState.soundEnabled = !appState.soundEnabled;
-  if (appState.soundEnabled) playCyberSound('toggle');
-  scheduleSave();
-  renderAll();
-};
-
-window.copyStateForAI = function() {
-  const { pct, closedTasks, totalTasks } = calcTotalChance();
-  const exportObj = {
-    chancePct: pct,
-    closedTasks: `${closedTasks}/${totalTasks}`,
-    reserves: appState.reserves,
-    progress: appState.progress,
-    finance: appState.finance
-  };
-  navigator.clipboard.writeText(JSON.stringify(exportObj)).then(() => {
-    playCyberSound('complete');
-    alert('Код прогресса скопирован в буфер обмена! Вставь его в чат помощнику.');
-  });
-};
-
-// --- Главный цикл Canvas (объединение city.js и sakura.js) ---
-function initCanvas() {
-  const canvas = document.getElementById('bgCanvas');
+// Главный цикл Canvas-фона (объединяет city.js и sakura.js)
+function startCanvasEngine() {
+  const canvas = document.getElementById('bg-canvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   let w = 0, h = 0;
@@ -630,22 +523,30 @@ function initCanvas() {
   function resize() {
     w = canvas.width = window.innerWidth;
     h = canvas.height = window.innerHeight;
-    if (window.CyberCity) window.CyberCity.init(w, h);
-    if (window.CyberSakura) window.CyberSakura.init(w, h);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  function loop(time) {
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const pct = Number(window.CURRENT_EVOLUTION_PCT || 0);
+
     ctx.clearRect(0, 0, w, h);
-    if (window.CyberCity) window.CyberCity.draw(ctx, w, h, currentVisualPct, time);
-    if (window.CyberSakura) window.CyberSakura.draw(ctx, w, h, currentVisualPct, time);
-    requestAnimationFrame(loop);
+
+    if (typeof window.drawCyberCity === 'function') {
+      window.drawCyberCity(ctx, w, h, pct, now / 1000, dt);
+    }
+    if (typeof window.drawCyberSakura === 'function') {
+      window.drawCyberSakura(ctx, w, h, pct, now / 1000, dt);
+    }
+    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  initCanvas();
+  startCanvasEngine();
   loadFromCloud();
 });
