@@ -2,9 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#08070f" />
-  <title>AKTAU // 2027 — Cyber-Sakura Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKTAU // 2027 — Cyber-Sakura</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -15,21 +14,21 @@
   <div class="app-shell">
     <header class="top-bar glass">
       <div class="brand">
-        <span class="badge-live" id="sync-status" title="Статус синхронизации с Supabase">● CLOUD SYNC</span>
-        <h1>AKTAU <span class="accent-pink">//</span> 2027</h1>
-        <p class="subtitle">Магистраль: Тюмень → Актау (Yessenov) → Флот STCW → США</p>
+        <span id="sync-status" class="badge-live offline">↻ CONNECTING...</span>
+        <h1>AKTAU <span class="accent-pink">// 2027</span></h1>
+        <p class="subtitle">Тюмень → Актау (Yessenov University) → Международный флот → США</p>
       </div>
       <div class="top-actions">
-        <button id="sound-toggle" class="btn-ghost" title="Звук при выполнении">🔊 Звук: ВКЛ</button>
-        <button id="export-ai-btn" class="btn-neon" title="Скопировать прогресс для ИИ">📋 Код для ИИ</button>
+        <button id="sound-toggle" class="btn-ghost">🔊 Звук: ВКЛ</button>
+        <button id="export-ai-btn" class="btn-neon">📋 Код для ИИ</button>
       </div>
     </header>
 
     <section class="hero-panel glass">
       <div class="main-ring-wrap">
-        <svg class="ring-svg main-ring" viewBox="0 0 180 180">
-          <circle class="ring-bg" cx="90" cy="90" r="76" />
-          <circle id="main-ring-progress" class="ring-fg" cx="90" cy="90" r="76" />
+        <svg class="ring-svg" viewBox="0 0 170 170">
+          <circle class="ring-bg" cx="85" cy="85" r="76" />
+          <circle id="main-ring-progress" class="ring-fg" cx="85" cy="85" r="76" />
         </svg>
         <div class="ring-center">
           <div id="main-percent" class="ring-value">0.0%</div>
@@ -39,15 +38,15 @@
 
       <div class="hero-stats">
         <div class="stat-card">
-          <span class="stat-title">СТАТУС ЭВОЛЮЦИИ</span>
-          <span id="evolution-stage" class="stat-val stage-low">Руины и спящая сакура</span>
+          <span class="stat-title">ФАЗА ЭВОЛЮЦИИ</span>
+          <span id="evolution-stage" class="stat-val">Руины и спящая сакура</span>
         </div>
         <div class="stat-card">
-          <span class="stat-title">ЗАКРЫТО МИКРО-ШАГОВ</span>
+          <span class="stat-title">ВЫПОЛНЕНО ШАГОВ</span>
           <span id="tasks-counter" class="stat-val">0 / 80</span>
         </div>
         <div class="stat-card">
-          <span class="stat-title">АКТИВНЫЙ РЕЗЕРВ</span>
+          <span class="stat-title">АКТИВНЫЙ ПРОТОКОЛ</span>
           <span id="active-fallback-label" class="stat-val">Основной план (3/4 + 1M ₽)</span>
         </div>
       </div>
@@ -55,7 +54,7 @@
 
     <nav class="nav-tabs glass">
       <button class="tab-btn active" data-tab="roadmap">🌸 Дорожная карта (80 шагов)</button>
-      <button class="tab-btn" data-tab="finance">💳 Финансы и Фонды</button>
+      <button class="tab-btn" data-tab="finance">💰 Финансы и Фонды</button>
       <button class="tab-btn" data-tab="rhythm">⏱ Режим 8 дней (Окна А/Б)</button>
     </nav>
 
@@ -63,24 +62,25 @@
       <div id="modules-container" class="modules-grid"></div>
 
       <div class="fallback-divider">
-        <h2>⚠️ РЕЗЕРВНЫЕ ПРОТОКОЛЫ (Аварийные ветки — выключены по умолчанию)</h2>
-        <p>Не влияют на главный процент, пока не переключишь тумблер.</p>
+        <h2>⚠️ РЕЗЕРВНЫЕ ПРОТОКОЛЫ (План Б / В / Г)</h2>
+        <p>По умолчанию отключены и не влияют на общий процент. Активируй переключатель, если основной сценарий пойдет по запасному пути.</p>
       </div>
       <div id="fallbacks-container" class="modules-grid"></div>
     </main>
 
     <main id="tab-finance" class="tab-content">
-      <div class="finance-grid" id="finance-container"></div>
+      <div id="finance-container" class="finance-grid"></div>
     </main>
 
     <main id="tab-rhythm" class="tab-content">
-      <div class="rhythm-grid" id="rhythm-container"></div>
+      <div id="rhythm-container" class="rhythm-grid"></div>
     </main>
   </div>
 
-  <div id="toast" class="toast">Скопировано для ИИ!</div>
+  <div id="toast" class="toast">✓ Прогресс скопирован в буфер для ИИ!</div>
 
   <script src="data.js"></script>
   <script src="engine.js"></script>
+  <script src="addons.js"></script>
 </body>
 </html>
