@@ -4,7 +4,9 @@ let state = {
   finance: {
     income: {},
     expenses: {},
-    funds: {}
+    funds: {},
+    customIncome: [],
+    customExpenses: []
   },
   sound: true,
   collapsed: {}
@@ -23,21 +25,27 @@ function initSupabase() {
   }
 }
 
-function playBeep(freq = 580, duration = 0.12) {
+function playBeep(freq = 580, duration = 0.14) {
   if (!state.sound) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
+    osc.type = "triangle";
+    osc2.type = "sine";
     osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.35, ctx.currentTime + duration);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.4, ctx.currentTime + duration);
+    osc2.frequency.setValueAtTime(freq * 0.5, ctx.currentTime);
+    gain.gain.setValueAtTime(0.22, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
     osc.connect(gain);
+    osc2.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
+    osc2.start();
     osc.stop(ctx.currentTime + duration);
+    osc2.stop(ctx.currentTime + duration);
   } catch (e) {}
 }
 
@@ -60,7 +68,9 @@ async function loadState() {
   const localRaw = localStorage.getItem("aktau_tracker_v1");
   if (localRaw) {
     try {
-      state = Object.assign(state, JSON.parse(localRaw));
+      const parsed = JSON.parse(localRaw);
+      state = Object.assign(state, parsed);
+      state.finance = Object.assign({ income: {}, expenses: {}, funds: {}, customIncome: [], customExpenses: [] }, parsed.finance || {});
     } catch (e) {}
   }
 
@@ -75,6 +85,7 @@ async function loadState() {
 
       if (!error && data && data.payload) {
         state = Object.assign(state, data.payload);
+        state.finance = Object.assign({ income: {}, expenses: {}, funds: {}, customIncome: [], customExpenses: [] }, data.payload.finance || {});
         localStorage.setItem("aktau_tracker_v1", JSON.stringify(state));
         badge.textContent = "● CLOUD SYNC OK";
         badge.classList.remove("offline");
@@ -190,9 +201,9 @@ function setTaskValue(taskId, rawVal) {
   const prev = Number(state.progress[taskId] || 0);
   state.progress[taskId] = val;
   if (val === 100 && prev < 100) {
-    playBeep(660, 0.16);
+    playBeep(660, 0.18);
   } else if (val > prev) {
-    playBeep(440, 0.06);
+    playBeep(440, 0.08);
   }
   scheduleSave();
   renderModulesOnly();
@@ -370,8 +381,9 @@ function renderFinance() {
   const container = document.getElementById("finance-container");
   let incTotal = 0;
   let incHtml = "";
+
   APP_DATA.finance.income.forEach((item) => {
-    const val = state.finance.income[item.id] !== undefined ? Number(state.finance.income[item.id]) : item.val;
+    const val = state.finance.income[item.id] !== undefined ? Number(state.finance.income[item.id]) : 0;
     incTotal += val;
     incHtml += `
       <div class="fin-row">
@@ -381,22 +393,53 @@ function renderFinance() {
     `;
   });
 
+  (state.finance.customIncome || []).forEach((item, idx) => {
+    const val = Number(item.val) || 0;
+    incTotal += val;
+    incHtml += `
+      <div class="fin-row">
+        <span>${item.label}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="number" class="fin-input" data-custom-type="customIncome" data-custom-idx="${idx}" value="${val}" />
+          <button class="btn-ghost" style="padding:4px 8px; color:#ff2a55;" data-del-type="customIncome" data-del-idx="${idx}">✕</button>
+        </div>
+      </div>
+    `;
+  });
+
   let expTotal = 0;
   let expHtml = "";
+
   APP_DATA.finance.expenses.forEach((item) => {
-    const val = state.finance.expenses[item.id] !== undefined ? Number(state.finance.expenses[item.id]) : item.spent;
+    const val = state.finance.expenses[item.id] !== undefined ? Number(state.finance.expenses[item.id]) : 0;
     expTotal += val;
     expHtml += `
       <div class="fin-row">
-        <span>${item.label} <small style="color:var(--text-dim)">(лимит ${item.limit.toLocaleString()} ₽)</small></span>
+        <span>${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
         <input type="number" class="fin-input" data-fin-type="expenses" data-fin-id="${item.id}" value="${val}" />
       </div>
     `;
   });
 
+  (state.finance.customExpenses || []).forEach((item, idx) => {
+    const val = Number(item.val) || 0;
+    expTotal += val;
+    expHtml += `
+      <div class="fin-row">
+        <span>${item.label}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="number" class="fin-input" data-custom-type="customExpenses" data-custom-idx="${idx}" value="${val}" />
+          <button class="btn-ghost" style="padding:4px 8px; color:#ff2a55;" data-del-type="customExpenses" data-del-idx="${idx}">✕</button>
+        </div>
+      </div>
+    `;
+  });
+
+  let fundsTotal = 0;
   let fundsHtml = "";
   APP_DATA.finance.funds.forEach((item) => {
-    const saved = state.finance.funds[item.id] !== undefined ? Number(state.finance.funds[item.id]) : item.saved;
+    const saved = state.finance.funds[item.id] !== undefined ? Number(state.finance.funds[item.id]) : 0;
+    fundsTotal += saved;
     const pct = Math.min(100, (saved / item.target) * 100);
     const color = getColorByPercent(pct);
     fundsHtml += `
@@ -416,16 +459,28 @@ function renderFinance() {
     `;
   });
 
+  const freeBalance = incTotal - expTotal - fundsTotal;
+  const balColor = freeBalance >= 0 ? "var(--neon-green)" : "var(--neon-red)";
+
   container.innerHTML = `
     <div class="fin-card glass">
-      <h3>💰 Поступления (Итого: ${incTotal.toLocaleString()} ₽)</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+        <h3 style="margin:0;">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
+        <button class="btn-ghost" id="add-income-btn" style="font-size:0.78rem; padding:5px 10px;">+ Поступление</button>
+      </div>
       ${incHtml}
     </div>
     <div class="fin-card glass">
-      <h3>🧾 Обязательные и личные расходы (Потрачено: ${expTotal.toLocaleString()} ₽)</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+        <h3 style="margin:0;">🧾 Траты: ${expTotal.toLocaleString()} ₽</h3>
+        <button class="btn-ghost" id="add-expense-btn" style="font-size:0.78rem; padding:5px 10px;">+ Трата</button>
+      </div>
       ${expHtml}
-      <div style="margin-top:12px; font-weight:700; color:var(--neon-green)">
-        Свободный остаток: ${(incTotal - expTotal).toLocaleString()} ₽
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:4px;">
+        <div style="font-size:0.82rem; color:var(--text-dim);">Отложено в целевые фонды: <b>${fundsTotal.toLocaleString()} ₽</b></div>
+        <div style="font-size:1rem; font-weight:800; color:${balColor};">
+          Свободный остаток на руках: ${freeBalance.toLocaleString()} ₽
+        </div>
       </div>
     </div>
     <div class="fin-card glass" style="grid-column: 1 / -1;">
@@ -434,16 +489,59 @@ function renderFinance() {
     </div>
   `;
 
-  document.querySelectorAll(".fin-input").forEach((inp) => {
+  document.querySelectorAll(".fin-input[data-fin-type]").forEach((inp) => {
     inp.onchange = (e) => {
       const type = inp.getAttribute("data-fin-type");
       const id = inp.getAttribute("data-fin-id");
       state.finance[type][id] = Number(e.target.value) || 0;
-      playBeep(500, 0.07);
+      playBeep(520, 0.08);
       scheduleSave();
       renderFinance();
     };
   });
+
+  document.querySelectorAll(".fin-input[data-custom-type]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const type = inp.getAttribute("data-custom-type");
+      const idx = Number(inp.getAttribute("data-custom-idx"));
+      if (state.finance[type] && state.finance[type][idx]) {
+        state.finance[type][idx].val = Number(e.target.value) || 0;
+        playBeep(520, 0.08);
+        scheduleSave();
+        renderFinance();
+      }
+    };
+  });
+
+  document.querySelectorAll("[data-del-type]").forEach((btn) => {
+    btn.onclick = () => {
+      const type = btn.getAttribute("data-del-type");
+      const idx = Number(btn.getAttribute("data-del-idx"));
+      state.finance[type].splice(idx, 1);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.getElementById("add-income-btn").onclick = () => {
+    const label = prompt("Название поступления (например: Подработка / Аванс):");
+    if (!label) return;
+    const val = Number(prompt("Сумма в рублях:", "0")) || 0;
+    state.finance.customIncome.push({ label, val });
+    playBeep(600, 0.1);
+    scheduleSave();
+    renderFinance();
+  };
+
+  document.getElementById("add-expense-btn").onclick = () => {
+    const label = prompt("Название траты (например: Лекарства / Проезд):");
+    if (!label) return;
+    const val = Number(prompt("Сумма в рублях:", "0")) || 0;
+    state.finance.customExpenses.push({ label, val });
+    playBeep(460, 0.1);
+    scheduleSave();
+    renderFinance();
+  };
 }
 
 function renderRhythm() {
@@ -510,11 +608,11 @@ function initCanvas() {
     ctx.stroke();
 
     if (depth <= 3 && pct > 15) {
-      const bloomChance = (pct - 15) / 85;
-      if (((x2 + y2) % 10) / 10 < bloomChance) {
+      const bloomChance = Math.min(1, (pct - 15) / 75);
+      if (((Math.abs(x2 + y2)) % 10) / 10 < bloomChance) {
         ctx.beginPath();
-        ctx.arc(x2, y2, 3 + bloomChance * 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = pct > 70 ? "rgba(255, 77, 148, 0.78)" : "rgba(255, 140, 180, 0.45)";
+        ctx.arc(x2, y2, 3 + bloomChance * 4, 0, Math.PI * 2);
+        ctx.fillStyle = pct > 70 ? "rgba(255, 77, 148, 0.85)" : "rgba(255, 140, 180, 0.5)";
         ctx.fill();
       }
     }
@@ -533,7 +631,6 @@ function initCanvas() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Cyberpunk skyline evolving from ruins to lit city
     buildings.forEach((b, idx) => {
       const isRepaired = pct >= b.ruined;
       const bh = isRepaired ? b.h : b.h * 0.62;
@@ -562,10 +659,8 @@ function initCanvas() {
       }
     });
 
-    // Procedural Sakura Tree on right side
     drawBranch(w * 0.86, h, Math.min(130, h * 0.18), -Math.PI / 2 - 0.12, 7, pct);
 
-    // Falling petals / ash
     const activePetals = Math.max(8, Math.round((pct / 100) * petals.length));
     for (let i = 0; i < activePetals; i++) {
       const p = petals[i];
@@ -613,7 +708,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   soundBtn.onclick = () => {
     state.sound = !state.sound;
     soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
-    if (state.sound) playBeep(600, 0.1);
+    if (state.sound) playBeep(600, 0.12);
     scheduleSave();
   };
 
