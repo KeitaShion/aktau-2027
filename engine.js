@@ -3,12 +3,14 @@ let state = {
   activeFallbacks: {},
   finance: {
     income: {},
-    expensesMain: {},
-    expensesSec: {},
+    expenses: {},
     funds: {},
     customIncome: [],
-    customExpensesMain: [],
-    customExpensesSec: []
+    customPrimary: [],
+    customSecondary: [],
+    hiddenBase: {},
+    selectedMonth: "2026-12",
+    byMonth: {}
   },
   sound: true,
   collapsed: {}
@@ -27,36 +29,27 @@ function initSupabase() {
   }
 }
 
-function playBeep(freq = 580, duration = 0.22) {
+function playBeep(freq = 580, duration = 0.14) {
   if (!state.sound) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const now = ctx.currentTime;
-
-    const osc1 = ctx.createOscillator();
+    const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
-
-    osc1.type = "triangle";
+    osc.type = "triangle";
     osc2.type = "sine";
-
-    osc1.frequency.setValueAtTime(freq, now);
-    osc1.frequency.exponentialRampToValueAtTime(freq * 1.498, now + duration);
-
-    osc2.frequency.setValueAtTime(freq * 0.5, now);
-    osc2.frequency.exponentialRampToValueAtTime(freq * 0.749, now + duration);
-
-    gain.gain.setValueAtTime(0.24, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    osc1.connect(gain);
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.4, ctx.currentTime + duration);
+    osc2.frequency.setValueAtTime(freq * 0.5, ctx.currentTime);
+    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.connect(gain);
     osc2.connect(gain);
     gain.connect(ctx.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration);
-    osc2.stop(now + duration);
+    osc.start();
+    osc2.start();
+    osc.stop(ctx.currentTime + duration);
+    osc2.stop(ctx.currentTime + duration);
   } catch (e) {}
 }
 
@@ -75,15 +68,50 @@ function getStageLabel(pct) {
   return "ПОЛНАЯ ГОТОВНОСТЬ К ВЫЛЕТУ";
 }
 
-function normalizeFinanceState() {
+function ensureMonthBucket(monthKey) {
+  if (!state.finance.byMonth) state.finance.byMonth = {};
+  if (!state.finance.byMonth[monthKey]) {
+    state.finance.byMonth[monthKey] = {
+      income: {},
+      primary: {},
+      secondary: {},
+      customIncome: [],
+      customPrimary: [],
+      customSecondary: [],
+      hiddenBase: {}
+    };
+  }
+  const b = state.finance.byMonth[monthKey];
+  if (!b.income) b.income = {};
+  if (!b.primary) b.primary = {};
+  if (!b.secondary) b.secondary = {};
+  if (!Array.isArray(b.customIncome)) b.customIncome = [];
+  if (!Array.isArray(b.customPrimary)) b.customPrimary = [];
+  if (!Array.isArray(b.customSecondary)) b.customSecondary = [];
+  if (!b.hiddenBase) b.hiddenBase = {};
+  return b;
+}
+
+function migrateLegacyFinance() {
   if (!state.finance) state.finance = {};
-  if (!state.finance.income) state.finance.income = {};
-  if (!state.finance.expensesMain) state.finance.expensesMain = {};
-  if (!state.finance.expensesSec) state.finance.expensesSec = {};
   if (!state.finance.funds) state.finance.funds = {};
-  if (!Array.isArray(state.finance.customIncome)) state.finance.customIncome = [];
-  if (!Array.isArray(state.finance.customExpensesMain)) state.finance.customExpensesMain = [];
-  if (!Array.isArray(state.finance.customExpensesSec)) state.finance.customExpensesSec = [];
+  if (!state.finance.selectedMonth) state.finance.selectedMonth = "2026-12";
+  if (!state.finance.byMonth || Object.keys(state.finance.byMonth).length === 0) {
+    const def = ensureMonthBucket("2026-12");
+    if (state.finance.income) def.income = Object.assign({}, state.finance.income);
+    if (state.finance.expenses) {
+      ["exp_1", "exp_4"].forEach((id) => {
+        if (state.finance.expenses[id] !== undefined) def.primary[id] = state.finance.expenses[id];
+      });
+      ["exp_2", "exp_3", "exp_5", "exp_6"].forEach((id) => {
+        if (state.finance.expenses[id] !== undefined) def.secondary[id] = state.finance.expenses[id];
+      });
+    }
+    if (Array.isArray(state.finance.customIncome)) def.customIncome = [...state.finance.customIncome];
+    if (Array.isArray(state.finance.customPrimary)) def.customPrimary = [...state.finance.customPrimary];
+    if (Array.isArray(state.finance.customSecondary)) def.customSecondary = [...state.finance.customSecondary];
+    if (state.finance.hiddenBase) def.hiddenBase = Object.assign({}, state.finance.hiddenBase);
+  }
 }
 
 async function loadState() {
@@ -93,7 +121,7 @@ async function loadState() {
       state = Object.assign(state, JSON.parse(localRaw));
     } catch (e) {}
   }
-  normalizeFinanceState();
+  migrateLegacyFinance();
 
   const badge = document.getElementById("sync-status");
   if (supabaseClient) {
@@ -106,7 +134,7 @@ async function loadState() {
 
       if (!error && data && data.payload) {
         state = Object.assign(state, data.payload);
-        normalizeFinanceState();
+        migrateLegacyFinance();
         localStorage.setItem("aktau_tracker_v1", JSON.stringify(state));
         badge.textContent = "● CLOUD SYNC OK";
         badge.classList.remove("offline");
@@ -222,9 +250,9 @@ function setTaskValue(taskId, rawVal) {
   const prev = Number(state.progress[taskId] || 0);
   state.progress[taskId] = val;
   if (val === 100 && prev < 100) {
-    playBeep(660, 0.25);
+    playBeep(660, 0.16);
   } else if (val > prev) {
-    playBeep(440, 0.12);
+    playBeep(440, 0.06);
   }
   scheduleSave();
   renderModulesOnly();
@@ -390,7 +418,7 @@ function bindRoadmapEvents() {
     chk.onchange = (e) => {
       const id = chk.getAttribute("data-fb-toggle");
       state.activeFallbacks[id] = e.target.checked;
-      playBeep(520, 0.14);
+      playBeep(520, 0.1);
       scheduleSave();
       renderModulesOnly();
       updateHeroUI(calcMetrics());
@@ -398,102 +426,151 @@ function bindRoadmapEvents() {
   });
 }
 
-function renderFinance() {
-  normalizeFinanceState();
-  const container = document.getElementById("finance-container");
+const MONTH_OPTIONS = [
+  { key: "2026-12", label: "Декабрь 2026" },
+  { key: "2027-01", label: "Январь 2027" },
+  { key: "2027-02", label: "Февраль 2027" },
+  { key: "2027-03", label: "Март 2027" },
+  { key: "2027-04", label: "Апрель 2027" },
+  { key: "2027-05", label: "Май 2027" },
+  { key: "2027-06", label: "Июнь 2027" },
+  { key: "2027-07", label: "Июль 2027 (Вылет)" }
+];
 
-  // 1. Поступления
-  let incTotal = 0;
+const BASE_PRIMARY_IDS = ["exp_1", "exp_4"];
+const BASE_SECONDARY_IDS = ["exp_2", "exp_3", "exp_5", "exp_6"];
+
+function calcMonthTotals(bucket) {
+  let inc = 0;
+  APP_DATA.finance.income.forEach((item) => {
+    if (!bucket.hiddenBase[item.id]) {
+      inc += Number(bucket.income[item.id] || 0);
+    }
+  });
+  bucket.customIncome.forEach((c) => (inc += Number(c.val || 0)));
+
+  let prim = 0;
+  APP_DATA.finance.expenses.filter((e) => BASE_PRIMARY_IDS.includes(e.id)).forEach((item) => {
+    if (!bucket.hiddenBase[item.id]) {
+      prim += Number(bucket.primary[item.id] || 0);
+    }
+  });
+  bucket.customPrimary.forEach((c) => (prim += Number(c.val || 0)));
+
+  let sec = 0;
+  APP_DATA.finance.expenses.filter((e) => BASE_SECONDARY_IDS.includes(e.id)).forEach((item) => {
+    if (!bucket.hiddenBase[item.id]) {
+      sec += Number(bucket.secondary[item.id] || 0);
+    }
+  });
+  bucket.customSecondary.forEach((c) => (sec += Number(c.val || 0)));
+
+  return { inc, prim, sec };
+}
+
+function calcAllTimeTotals() {
+  let totalInc = 0;
+  let totalPrim = 0;
+  let totalSec = 0;
+  Object.keys(state.finance.byMonth || {}).forEach((mKey) => {
+    const t = calcMonthTotals(ensureMonthBucket(mKey));
+    totalInc += t.inc;
+    totalPrim += t.prim;
+    totalSec += t.sec;
+  });
+  return { totalInc, totalPrim, totalSec, totalExp: totalPrim + totalSec };
+}
+
+let showAllTimeStats = false;
+
+function renderFinance() {
+  const container = document.getElementById("finance-container");
+  const curMonth = state.finance.selectedMonth || "2026-12";
+  const bucket = ensureMonthBucket(curMonth);
+
+  // Month switcher bar
+  const monthTabsHtml = MONTH_OPTIONS.map(
+    (m) => `
+    <button class="btn-ghost" data-month-select="${m.key}" style="padding:6px 11px; font-size:0.78rem; ${
+      m.key === curMonth
+        ? "background:rgba(0,240,255,0.22); border-color:var(--neon-cyan); color:#fff; box-shadow:0 0 10px rgba(0,240,255,0.28);"
+        : ""
+    }">${m.label}</button>
+  `
+  ).join("");
+
+  // Column 1: Income
   let incHtml = "";
   APP_DATA.finance.income.forEach((item) => {
-    const val = state.finance.income[item.id] !== undefined ? Number(state.finance.income[item.id]) : 0;
-    incTotal += val;
+    if (bucket.hiddenBase[item.id]) return;
+    const val = Number(bucket.income[item.id] || 0);
     incHtml += `
       <div class="fin-row">
-        <span>${item.label}</span>
-        <input type="number" class="fin-input" data-fin-type="income" data-fin-id="${item.id}" value="${val}" />
+        <span style="flex:1">${item.label}</span>
+        <input type="number" class="fin-input" style="width:92px" data-fin-col="income" data-fin-id="${item.id}" value="${val}" />
+        <button class="btn-ghost" data-hide-base="${item.id}" title="Удалить строку" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
-  state.finance.customIncome.forEach((item, idx) => {
-    const val = Number(item.val) || 0;
-    incTotal += val;
+  bucket.customIncome.forEach((c, idx) => {
     incHtml += `
       <div class="fin-row">
-        <span>${item.label}</span>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <input type="number" class="fin-input" data-custom-list="customIncome" data-custom-idx="${idx}" value="${val}" />
-          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customIncome" data-del-idx="${idx}">✕</button>
-        </div>
+        <span style="flex:1">${c.label}</span>
+        <input type="number" class="fin-input" style="width:92px" data-custom-col="customIncome" data-custom-idx="${idx}" value="${c.val}" />
+        <button class="btn-ghost" data-del-col="customIncome" data-del-idx="${idx}" title="Удалить" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
 
-  // 2. Основные расходы (Ипотека родителей + Долг по квартире и ЖКУ)
-  const mainPresets = [
-    { id: "exp_1", label: "Ипотека родителей", limit: 25000 },
-    { id: "exp_4", label: "Квартирный долг (твой 4 400 ₽ + ЖКУ)", limit: 15000 }
-  ];
-  let expMainTotal = 0;
-  let expMainHtml = "";
-  mainPresets.forEach((item) => {
-    const val = state.finance.expensesMain[item.id] !== undefined ? Number(state.finance.expensesMain[item.id]) : 0;
-    expMainTotal += val;
-    expMainHtml += `
+  // Column 2: Primary Expenses
+  let primHtml = "";
+  APP_DATA.finance.expenses.filter((e) => BASE_PRIMARY_IDS.includes(e.id)).forEach((item) => {
+    if (bucket.hiddenBase[item.id]) return;
+    const val = Number(bucket.primary[item.id] || 0);
+    primHtml += `
       <div class="fin-row">
-        <span>${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
-        <input type="number" class="fin-input" data-fin-type="expensesMain" data-fin-id="${item.id}" value="${val}" />
+        <span style="flex:1">${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
+        <input type="number" class="fin-input" style="width:92px" data-fin-col="primary" data-fin-id="${item.id}" value="${val}" />
+        <button class="btn-ghost" data-hide-base="${item.id}" title="Удалить строку" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
-  state.finance.customExpensesMain.forEach((item, idx) => {
-    const val = Number(item.val) || 0;
-    expMainTotal += val;
-    expMainHtml += `
+  bucket.customPrimary.forEach((c, idx) => {
+    primHtml += `
       <div class="fin-row">
-        <span>${item.label}</span>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <input type="number" class="fin-input" data-custom-list="customExpensesMain" data-custom-idx="${idx}" value="${val}" />
-          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customExpensesMain" data-del-idx="${idx}">✕</button>
-        </div>
+        <span style="flex:1">${c.label}</span>
+        <input type="number" class="fin-input" style="width:92px" data-custom-col="customPrimary" data-custom-idx="${idx}" value="${c.val}" />
+        <button class="btn-ghost" data-del-col="customPrimary" data-del-idx="${idx}" title="Удалить" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
 
-  // 3. Вторичные расходы (Подписки, теплые вещи, быт, мелкие траты)
-  const secPresets = [
-    { id: "exp_2", label: "Интернет и подписки", limit: 3300 },
-    { id: "exp_3", label: "Теплые вещи и обувь (разово)", limit: 12500 },
-    { id: "exp_5", label: "Еда, проезд, быт", limit: 12000 },
-    { id: "exp_6", label: "Мелкие траты (чай, сладкое, такси)", limit: 4000 }
-  ];
-  let expSecTotal = 0;
-  let expSecHtml = "";
-  secPresets.forEach((item) => {
-    const val = state.finance.expensesSec[item.id] !== undefined ? Number(state.finance.expensesSec[item.id]) : 0;
-    expSecTotal += val;
-    expSecHtml += `
+  // Column 3: Secondary Expenses
+  let secHtml = "";
+  APP_DATA.finance.expenses.filter((e) => BASE_SECONDARY_IDS.includes(e.id)).forEach((item) => {
+    if (bucket.hiddenBase[item.id]) return;
+    const val = Number(bucket.secondary[item.id] || 0);
+    secHtml += `
       <div class="fin-row">
-        <span>${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
-        <input type="number" class="fin-input" data-fin-type="expensesSec" data-fin-id="${item.id}" value="${val}" />
+        <span style="flex:1">${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
+        <input type="number" class="fin-input" style="width:92px" data-fin-col="secondary" data-fin-id="${item.id}" value="${val}" />
+        <button class="btn-ghost" data-hide-base="${item.id}" title="Удалить строку" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
-  state.finance.customExpensesSec.forEach((item, idx) => {
-    const val = Number(item.val) || 0;
-    expSecTotal += val;
-    expSecHtml += `
+  bucket.customSecondary.forEach((c, idx) => {
+    secHtml += `
       <div class="fin-row">
-        <span>${item.label}</span>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <input type="number" class="fin-input" data-custom-list="customExpensesSec" data-custom-idx="${idx}" value="${val}" />
-          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customExpensesSec" data-del-idx="${idx}">✕</button>
-        </div>
+        <span style="flex:1">${c.label}</span>
+        <input type="number" class="fin-input" style="width:92px" data-custom-col="customSecondary" data-custom-idx="${idx}" value="${c.val}" />
+        <button class="btn-ghost" data-del-col="customSecondary" data-del-idx="${idx}" title="Удалить" style="padding:4px 7px; color:var(--neon-red); font-size:0.75rem;">✕</button>
       </div>
     `;
   });
 
-  // 4. Целевые фонды
+  const mTotals = calcMonthTotals(bucket);
+  const allTotals = calcAllTimeTotals();
+
   let fundsTotal = 0;
   let fundsHtml = "";
   APP_DATA.finance.funds.forEach((item) => {
@@ -505,7 +582,7 @@ function renderFinance() {
       <div style="margin-bottom:12px;">
         <div class="fin-row" style="border:none; padding-bottom:2px;">
           <span>${item.label}</span>
-          <input type="number" class="fin-input" data-fin-type="funds" data-fin-id="${item.id}" value="${saved}" />
+          <input type="number" class="fin-input" data-fin-fund="${item.id}" value="${saved}" />
         </div>
         <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:${color}">
           <span>Цель: ${item.target.toLocaleString()} ₽</span>
@@ -518,49 +595,96 @@ function renderFinance() {
     `;
   });
 
-  const totalSpent = expMainTotal + expSecTotal;
-  const freeBalance = incTotal - totalSpent - fundsTotal;
-  const balColor = freeBalance >= 0 ? "var(--neon-green)" : "var(--neon-red)";
-  const balBorder = freeBalance >= 0 ? "rgba(0, 255, 157, 0.45)" : "rgba(255, 42, 85, 0.55)";
+  const freeMonthBalance = mTotals.inc - mTotals.prim - mTotals.sec;
+  const freeAllTimeAfterFunds = allTotals.totalInc - allTotals.totalExp - fundsTotal;
+  const balColor = freeMonthBalance >= 0 ? "var(--neon-green)" : "var(--neon-red)";
+  const curMonthLabel = (MONTH_OPTIONS.find((m) => m.key === curMonth) || { label: curMonth }).label;
 
   container.innerHTML = `
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0; color:var(--neon-green);">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" id="add-inc-btn" style="padding:5px 10px; font-size:0.78rem;">+ Пополнение</button>
+    <div class="fin-card glass" style="grid-column: 1 / -1; padding: 12px 16px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <span style="font-size:0.82rem; font-weight:700; color:var(--neon-cyan); letter-spacing:0.6px;">📅 ВЫБОР МЕСЯЦА УЧЕТА:</span>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">${monthTabsHtml}</div>
       </div>
-      ${incHtml}
     </div>
 
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0; color:var(--neon-red);">🏛️ Расходы основные: ${expMainTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" id="add-exp-main-btn" style="padding:5px 10px; font-size:0.78rem;">+ Основная</button>
+    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 style="margin:0">💰 Поступления: ${mTotals.inc.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-col="customIncome" style="padding:4px 9px; font-size:0.75rem;">+ Пополнение</button>
+        </div>
+        ${incHtml || '<div style="font-size:0.8rem; color:var(--text-dim)">Нет записей за этот месяц</div>'}
       </div>
-      ${expMainHtml}
+
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 style="margin:0; color:var(--neon-pink)">🏛️ Расходы основные: ${mTotals.prim.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-col="customPrimary" style="padding:4px 9px; font-size:0.75rem;">+ Основная</button>
+        </div>
+        ${primHtml || '<div style="font-size:0.8rem; color:var(--text-dim)">Нет записей за этот месяц</div>'}
+      </div>
+
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 style="margin:0; color:var(--neon-gold)">🧾 Расходы вторичные: ${mTotals.sec.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-col="customSecondary" style="padding:4px 9px; font-size:0.75rem;">+ Вторичная</button>
+        </div>
+        ${secHtml || '<div style="font-size:0.8rem; color:var(--text-dim)">Нет записей за этот месяц</div>'}
+      </div>
     </div>
 
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0; color:var(--neon-gold);">🧾 Расходы вторичные: ${expSecTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" id="add-exp-sec-btn" style="padding:5px 10px; font-size:0.78rem;">+ Вторичная</button>
-      </div>
-      ${expSecHtml}
-    </div>
-
-    <div class="fin-card glass" style="grid-column: 1 / -1; border: 1.5px solid ${balBorder}; background: linear-gradient(135deg, rgba(15, 13, 28, 0.9), rgba(0, 240, 255, 0.08)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
-      <div>
-        <div style="font-size: 0.78rem; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase;">Сводный баланс на карте</div>
-        <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
-          Поступления: <b style="color:#fff">${incTotal.toLocaleString()} ₽</b> − Основные: <b style="color:#fff">${expMainTotal.toLocaleString()} ₽</b> − Вторичные: <b style="color:#fff">${expSecTotal.toLocaleString()} ₽</b> − Фонды: <b style="color:#fff">${fundsTotal.toLocaleString()} ₽</b>
+    <div class="fin-card glass" style="grid-column: 1 / -1; border-color:${balColor};">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <div style="font-size:0.78rem; color:var(--text-dim); letter-spacing:1px;">СВОДНЫЙ ОСТАТОК ЗА ${curMonthLabel.toUpperCase()}</div>
+          <div style="font-size:0.86rem; color:var(--text-main); margin-top:4px;">
+            Поступления: <b>${mTotals.inc.toLocaleString()} ₽</b> − Основные: <b>${mTotals.prim.toLocaleString()} ₽</b> − Вторичные: <b>${mTotals.sec.toLocaleString()} ₽</b>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.75rem; color:var(--text-dim);">СВОБОДНЫЙ ОСТАТОК МЕСЯЦА</div>
+          <div style="font-size:1.65rem; font-weight:800; color:${balColor};">${freeMonthBalance.toLocaleString()} ₽</div>
         </div>
       </div>
-      <div style="text-align: right;">
-        <div style="font-size: 0.75rem; color: var(--text-dim);">СВОБОДНЫЙ ОСТАТОК</div>
-        <div style="font-size: 1.9rem; font-weight: 800; color: ${balColor}; text-shadow: 0 0 14px rgba(0, 255, 157, 0.35);">
-          ${freeBalance.toLocaleString()} ₽
-        </div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <button class="btn-neon" id="toggle-alltime-btn" style="padding:7px 14px; font-size:0.8rem;">
+          ${showAllTimeStats ? "▲ Скрыть итоги за всё время" : "📊 Показать доходы и расходы за всё время"}
+        </button>
+        ${
+          Object.keys(bucket.hiddenBase).length > 0
+            ? `<button class="btn-ghost" id="restore-base-btn" style="padding:6px 10px; font-size:0.75rem;">↺ Вернуть скрытые базовые строки</button>`
+            : ""
+        }
       </div>
+
+      ${
+        showAllTimeStats
+          ? `
+        <div style="margin-top:12px; padding:12px; background:rgba(0,0,0,0.32); border:1px solid rgba(0,240,255,0.28); border-radius:10px; display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+          <div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">ВСЕГО ПОСТУПЛЕНИЙ (ВСЕ МЕСЯЦЫ)</div>
+            <div style="font-size:1.15rem; font-weight:800; color:var(--neon-cyan); margin-top:2px;">+${allTotals.totalInc.toLocaleString()} ₽</div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">ВСЕГО РАСХОДОВ (ОСН. + ВТОР.)</div>
+            <div style="font-size:1.15rem; font-weight:800; color:var(--neon-pink); margin-top:2px;">−${allTotals.totalExp.toLocaleString()} ₽</div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">ОТЛОЖЕНО В ЦЕЛЕВЫЕ ФОНДЫ</div>
+            <div style="font-size:1.15rem; font-weight:800; color:var(--neon-gold); margin-top:2px;">${fundsTotal.toLocaleString()} ₽</div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">ОБЩИЙ ОСТАТОК ЗА ВСЁ ВРЕМЯ</div>
+            <div style="font-size:1.15rem; font-weight:800; color:${
+              freeAllTimeAfterFunds >= 0 ? "var(--neon-green)" : "var(--neon-red)"
+            }; margin-top:2px;">${freeAllTimeAfterFunds.toLocaleString()} ₽</div>
+          </div>
+        </div>
+      `
+          : ""
+      }
     </div>
 
     <div class="fin-card glass" style="grid-column: 1 / -1;">
@@ -569,68 +693,107 @@ function renderFinance() {
     </div>
   `;
 
-  document.querySelectorAll(".fin-input[data-fin-type]").forEach((inp) => {
-    inp.onchange = (e) => {
-      const type = inp.getAttribute("data-fin-type");
-      const id = inp.getAttribute("data-fin-id");
-      state.finance[type][id] = Number(e.target.value) || 0;
-      playBeep(500, 0.1);
-      scheduleSave();
-      renderFinance();
-    };
-  });
-
-  document.querySelectorAll(".fin-input[data-custom-list]").forEach((inp) => {
-    inp.onchange = (e) => {
-      const list = inp.getAttribute("data-custom-list");
-      const idx = Number(inp.getAttribute("data-custom-idx"));
-      state.finance[list][idx].val = Number(e.target.value) || 0;
-      playBeep(500, 0.1);
-      scheduleSave();
-      renderFinance();
-    };
-  });
-
-  document.querySelectorAll("[data-del-list]").forEach((btn) => {
+  document.querySelectorAll("[data-month-select]").forEach((btn) => {
     btn.onclick = () => {
-      const list = btn.getAttribute("data-del-list");
-      const idx = Number(btn.getAttribute("data-del-idx"));
-      state.finance[list].splice(idx, 1);
-      playBeep(360, 0.1);
+      state.finance.selectedMonth = btn.getAttribute("data-month-select");
+      playBeep(520, 0.06);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.getElementById("add-inc-btn").onclick = () => {
-    const label = prompt("Название пополнения (например: Подработка / Перевод):");
-    if (!label || !label.trim()) return;
-    const val = Number(prompt("Сумма пополнения в рублях:", "0")) || 0;
-    state.finance.customIncome.push({ label: label.trim(), val });
-    playBeep(620, 0.14);
-    scheduleSave();
-    renderFinance();
-  };
+  document.querySelectorAll("[data-fin-col]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const col = inp.getAttribute("data-fin-col");
+      const id = inp.getAttribute("data-fin-id");
+      bucket[col][id] = Number(e.target.value) || 0;
+      playBeep(500, 0.07);
+      scheduleSave();
+      renderFinance();
+    };
+  });
 
-  document.getElementById("add-exp-main-btn").onclick = () => {
-    const label = prompt("Название основного расхода (например: Кредит / Налог / Квартира):");
-    if (!label || !label.trim()) return;
-    const val = Number(prompt("Сумма расхода в рублях:", "0")) || 0;
-    state.finance.customExpensesMain.push({ label: label.trim(), val });
-    playBeep(440, 0.14);
-    scheduleSave();
-    renderFinance();
-  };
+  document.querySelectorAll("[data-custom-col]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const col = inp.getAttribute("data-custom-col");
+      const idx = Number(inp.getAttribute("data-custom-idx"));
+      bucket[col][idx].val = Number(e.target.value) || 0;
+      playBeep(500, 0.07);
+      scheduleSave();
+      renderFinance();
+    };
+  });
 
-  document.getElementById("add-exp-sec-btn").onclick = () => {
-    const label = prompt("Название вторичного расхода (например: Аптека / Такси / Игра):");
-    if (!label || !label.trim()) return;
-    const val = Number(prompt("Сумма расхода в рублях:", "0")) || 0;
-    state.finance.customExpensesSec.push({ label: label.trim(), val });
-    playBeep(440, 0.14);
-    scheduleSave();
-    renderFinance();
-  };
+  document.querySelectorAll("[data-fin-fund]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const id = inp.getAttribute("data-fin-fund");
+      state.finance.funds[id] = Number(e.target.value) || 0;
+      playBeep(500, 0.07);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll("[data-add-col]").forEach((btn) => {
+    btn.onclick = () => {
+      const col = btn.getAttribute("data-add-col");
+      const titleMap = {
+        customIncome: "Название поступления (например: Шабашка / Возврат долга):",
+        customPrimary: "Название основного расхода (например: Кредит / Налог):",
+        customSecondary: "Название вторичного расхода (например: Кино / Одежда):"
+      };
+      const name = prompt(titleMap[col]);
+      if (!name || !name.trim()) return;
+      const amount = Number(prompt("Сумма в рублях (₽):", "0")) || 0;
+      bucket[col].push({ label: name.trim(), val: amount });
+      playBeep(620, 0.1);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll("[data-del-col]").forEach((btn) => {
+    btn.onclick = () => {
+      const col = btn.getAttribute("data-del-col");
+      const idx = Number(btn.getAttribute("data-del-idx"));
+      bucket[col].splice(idx, 1);
+      playBeep(360, 0.08);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll("[data-hide-base]").forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.getAttribute("data-hide-base");
+      bucket.hiddenBase[id] = true;
+      bucket.income[id] = 0;
+      bucket.primary[id] = 0;
+      bucket.secondary[id] = 0;
+      playBeep(360, 0.08);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  const toggleAllBtn = document.getElementById("toggle-alltime-btn");
+  if (toggleAllBtn) {
+    toggleAllBtn.onclick = () => {
+      showAllTimeStats = !showAllTimeStats;
+      playBeep(560, 0.08);
+      renderFinance();
+    };
+  }
+
+  const restoreBtn = document.getElementById("restore-base-btn");
+  if (restoreBtn) {
+    restoreBtn.onclick = () => {
+      bucket.hiddenBase = {};
+      playBeep(580, 0.08);
+      scheduleSave();
+      renderFinance();
+    };
+  }
 }
 
 function renderRhythm() {
@@ -797,7 +960,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   soundBtn.onclick = () => {
     state.sound = !state.sound;
     soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
-    if (state.sound) playBeep(600, 0.18);
+    if (state.sound) playBeep(600, 0.1);
     scheduleSave();
   };
 
