@@ -1,371 +1,378 @@
 (function () {
-  const DEFAULT_DEPARTURE = "2027-06-20";
-  let addonData = {
-    customTasks: {},
-    departureDate: DEFAULT_DEPARTURE,
-    focusTaskId: "t1_1",
-    taskTimers: {}
-  };
-
-  function getClient() {
-    if (window.supabaseClient) return window.supabaseClient;
-    if (window.supabase && typeof SUPABASE_CONFIG !== "undefined") {
-      window.supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-      return window.supabaseClient;
+  function initAddons() {
+    if (typeof state === "undefined" || typeof APP_DATA === "undefined") {
+      setTimeout(initAddons, 120);
+      return;
     }
-    return null;
-  }
 
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem("aktau_addons_v2");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        addonData = Object.assign(addonData, parsed);
-      } else {
-        const oldRaw = localStorage.getItem("aktau_custom_tasks_v1");
-        if (oldRaw) addonData.customTasks = JSON.parse(oldRaw);
-      }
-    } catch (e) {}
-  }
+    if (!Array.isArray(state.customTasks)) state.customTasks = [];
+    if (!state.departureDate) state.departureDate = "2027-06-20";
+    if (!state.focusTaskId) state.focusTaskId = "";
+    if (!state.taskDeadlines || typeof state.taskDeadlines !== "object") state.taskDeadlines = {};
 
-  async function loadCloud() {
-    loadLocal();
-    const client = getClient();
-    if (!client) return;
-    try {
-      const { data, error } = await client
-        .from("tracker_state")
-        .select("payload")
-        .eq("id", "nikita_addons_v2")
-        .maybeSingle();
-      if (!error && data && data.payload) {
-        addonData = Object.assign(addonData, data.payload);
-        localStorage.setItem("aktau_addons_v2", JSON.stringify(addonData));
-      } else {
-        const old = await client
-          .from("tracker_state")
-          .select("payload")
-          .eq("id", "nikita_custom_tasks")
-          .maybeSingle();
-        if (!old.error && old.data && old.data.payload) {
-          addonData.customTasks = old.data.payload;
-          await saveCloud();
+    function syncCustomTasksToAppData() {
+      APP_DATA.modules.forEach((mod) => {
+        mod.subgroups = mod.subgroups.filter((sg) => sg.id !== mod.id + "_custom_sg");
+        const modCustom = state.customTasks.filter((t) => t.modId === mod.id);
+        if (modCustom.length > 0) {
+          mod.subgroups.push({
+            id: mod.id + "_custom_sg",
+            title: "★ Мои добавленные задачи",
+            tasks: modCustom.map((t) => ({
+              id: t.id,
+              name: t.name,
+              deadline: t.deadline || "Свой срок",
+              window: "Окно А/Б",
+              isCustom: true
+            }))
+          });
         }
-      }
-    } catch (e) {}
-  }
+      });
+    }
 
-  async function saveCloud() {
-    localStorage.setItem("aktau_addons_v2", JSON.stringify(addonData));
-    const client = getClient();
-    if (!client) return;
-    try {
-      await client
-        .from("tracker_state")
-        .upsert({ id: "nikita_addons_v2", payload: addonData, updated_at: new Date().toISOString() });
-    } catch (e) {}
-  }
+    function calcDaysLeft(dateStr) {
+      if (!dateStr) return null;
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return null;
+      const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(target.getTime())) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
 
-  function calcDaysLeft(dateStr) {
-    if (!dateStr) return null;
-    const target = new Date(dateStr + "T00:00:00");
-    if (isNaN(target.getTime())) return null;
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.ceil((target - today) / 86400000);
-  }
-
-  function formatDaysBadge(days) {
-    if (days === null) return "";
-    if (days > 0) return `⏳ ${days} дн.`;
-    if (days === 0) return "🔥 СЕГОДНЯ";
-    return `⚠️ просрочено ${Math.abs(days)} дн.`;
-  }
-
-  function getAllTasksList() {
-    const list = [];
-    if (typeof APP_DATA === "undefined" || !APP_DATA.modules) return list;
-    APP_DATA.modules.forEach((mod) => {
-      const mShort = mod.title.split(".")[0] + ".";
-      mod.subgroups.forEach((sg) => {
-        sg.tasks.forEach((t) => {
-          list.push({ id: t.id, label: `${mShort} ${t.name}` });
+    function getAllTasksList() {
+      const list = [];
+      APP_DATA.modules.forEach((mod) => {
+        mod.subgroups.forEach((sg) => {
+          sg.tasks.forEach((t) => {
+            list.push({ id: t.id, name: t.name, modTitle: mod.title });
+          });
         });
       });
-      const customs = addonData.customTasks[mod.id] || [];
-      customs.forEach((ct) => {
-        list.push({ id: ct.id, label: `${mShort} [Своя] ${ct.name}` });
-      });
-    });
-    return list;
-  }
-
-  function renderTopHud() {
-    const heroStats = document.querySelector(".hero-stats");
-    if (!heroStats) return;
-
-    let hud = document.getElementById("addon-top-hud");
-    if (!hud) {
-      hud = document.createElement("div");
-      hud.id = "addon-top-hud";
-      hud.className = "stat-card";
-      hud.style.gridColumn = "1 / -1";
-      hud.style.borderColor = "rgba(0, 240, 255, 0.35)";
-      hud.style.background = "linear-gradient(135deg, rgba(0,240,255,0.08), rgba(255,77,148,0.08))";
-      heroStats.appendChild(hud);
+      return list;
     }
 
-    const depDays = calcDaysLeft(addonData.departureDate);
-    let depText = "Дата не задана";
-    let depColor = "#00f0ff";
-    if (depDays !== null) {
-      if (depDays > 0) {
-        depText = `${depDays} дн. до вылета`;
-        depColor = depDays <= 30 ? "#ffb800" : "#00f0ff";
-      } else if (depDays === 0) {
-        depText = "ДЕНЬ ВЫЛЕТА!";
-        depColor = "#00ff9d";
-      } else {
-        depText = `Прошло ${Math.abs(depDays)} дн.`;
-        depColor = "#ff4d94";
-      }
-    }
+    function openDatePickerModal(taskId, taskName) {
+      let overlay = document.getElementById("addon-date-modal");
+      if (overlay) overlay.remove();
 
-    const allTasks = getAllTasksList();
-    if (!allTasks.some((t) => t.id === addonData.focusTaskId) && allTasks.length > 0) {
-      addonData.focusTaskId = allTasks[0].id;
-    }
+      const currentVal = state.taskDeadlines[taskId] || "";
+      overlay = document.createElement("div");
+      overlay.id = "addon-date-modal";
+      overlay.style.cssText =
+        "position:fixed;inset:0;background:rgba(5,4,12,0.82);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;";
 
-    const optionsHtml = allTasks
-      .map((t) => {
-        const shortName = t.label.length > 68 ? t.label.slice(0, 65) + "..." : t.label;
-        const sel = t.id === addonData.focusTaskId ? "selected" : "";
-        return `<option value="${t.id}" ${sel} style="background:#0f0d1c;color:#fff;">${shortName}</option>`;
-      })
-      .join("");
-
-    const focusTimer = addonData.taskTimers[addonData.focusTaskId];
-    const focusTimerHtml = focusTimer
-      ? `<span style="margin-left:8px; font-size:0.75rem; color:#ffb800;">(${formatDaysBadge(calcDaysLeft(focusTimer))})</span>`
-      : "";
-
-    hud.innerHTML = `
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
-        <div style="min-width:210px;">
-          <div class="stat-title">✈️ ТАЙМЕР ДО ВЫЕЗДА В АКТАУ</div>
-          <div style="display:flex; align-items:center; gap:10px; margin-top:4px; flex-wrap:wrap;">
-            <span class="stat-val" style="color:${depColor}; font-size:1.15rem;">${depText}</span>
-            <input type="date" id="addon-dep-date" value="${addonData.departureDate}"
-              style="background:rgba(0,0,0,0.4); border:1px solid rgba(0,240,255,0.35); color:#fff; border-radius:6px; padding:3px 7px; font-size:0.78rem; cursor:pointer;" />
+      overlay.innerHTML = `
+        <div style="background:#121024;border:1px solid #00f0ff;border-radius:14px;padding:18px;max-width:360px;width:100%;box-shadow:0 0 28px rgba(0,240,255,0.3);color:#f4f1ff;">
+          <div style="font-size:0.78rem;color:#00f0ff;font-weight:700;letter-spacing:0.8px;margin-bottom:6px;">⏱ СЧЕТЧИК ДНЕЙ НА ЗАДАЧУ</div>
+          <div style="font-size:0.9rem;margin-bottom:14px;line-height:1.35;color:#e0dcff;">${taskName}</div>
+          <label style="display:block;font-size:0.78rem;color:#9c94b8;margin-bottom:6px;">Выбери целевую дату:</label>
+          <input type="date" id="addon-modal-date-input" value="${currentVal}" style="width:100%;background:#1c1936;border:1px solid rgba(0,240,255,0.45);color:#fff;padding:9px 12px;border-radius:8px;font-size:0.95rem;margin-bottom:14px;color-scheme:dark;" />
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" id="addon-modal-clear" style="background:rgba(255,42,85,0.16);color:#ff6b8b;border:1px solid rgba(255,42,85,0.4);padding:7px 12px;border-radius:8px;font-size:0.8rem;cursor:pointer;">Убрать</button>
+            <button type="button" id="addon-modal-cancel" style="background:rgba(255,255,255,0.08);color:#ccc;border:1px solid rgba(255,255,255,0.18);padding:7px 12px;border-radius:8px;font-size:0.8rem;cursor:pointer;">Отмена</button>
+            <button type="button" id="addon-modal-save" style="background:linear-gradient(135deg,#ff4d94,#00f0ff);color:#06050c;font-weight:800;padding:7px 14px;border-radius:8px;font-size:0.8rem;cursor:pointer;">Сохранить</button>
           </div>
         </div>
-        <div style="flex:1; min-width:250px;">
-          <div class="stat-title">🎯 ФОКУС-ЗАДАЧА ДНЯ ${focusTimerHtml}</div>
-          <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
-            <select id="addon-focus-select"
-              style="width:100%; background:rgba(0,0,0,0.45); border:1px solid rgba(255,77,148,0.45); color:#fff; border-radius:8px; padding:6px 8px; font-size:0.82rem; cursor:pointer;">
+      `;
+      document.body.appendChild(overlay);
+
+      document.getElementById("addon-modal-cancel").onclick = () => overlay.remove();
+      overlay.onclick = (e) => {
+        if (e.target === overlay) overlay.remove();
+      };
+
+      document.getElementById("addon-modal-clear").onclick = () => {
+        delete state.taskDeadlines[taskId];
+        if (typeof scheduleSave === "function") scheduleSave();
+        if (typeof renderModulesOnly === "function") renderModulesOnly();
+        overlay.remove();
+      };
+
+      document.getElementById("addon-modal-save").onclick = () => {
+        const val = document.getElementById("addon-modal-date-input").value;
+        if (val) {
+          state.taskDeadlines[taskId] = val;
+        } else {
+          delete state.taskDeadlines[taskId];
+        }
+        if (typeof playBeep === "function") playBeep(540, 0.09);
+        if (typeof scheduleSave === "function") scheduleSave();
+        if (typeof renderModulesOnly === "function") renderModulesOnly();
+        overlay.remove();
+      };
+    }
+
+    function renderHeroBar() {
+      const hero = document.querySelector(".hero-panel");
+      if (!hero) return;
+
+      let bar = document.getElementById("addon-hero-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "addon-hero-bar";
+        bar.style.cssText =
+          "width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);";
+        hero.appendChild(bar);
+      }
+
+      const days = calcDaysLeft(state.departureDate);
+      let daysText = "Дата не выбрана";
+      let daysColor = "#00f0ff";
+      if (days !== null) {
+        if (days > 0) {
+          daysText = `Осталось ${days} дн.`;
+          daysColor = days <= 30 ? "#ff4d94" : days <= 90 ? "#ffb800" : "#00ff9d";
+        } else if (days === 0) {
+          daysText = "ВЫЕЗД СЕГОДНЯ!";
+          daysColor = "#00ff9d";
+        } else {
+          daysText = `Прошло ${Math.abs(days)} дн.`;
+          daysColor = "#ff2a55";
+        }
+      }
+
+      const tasks = getAllTasksList();
+      if (!state.focusTaskId && tasks.length > 0) {
+        const firstIncomplete = tasks.find((t) => Number(state.progress[t.id] || 0) < 100);
+        state.focusTaskId = firstIncomplete ? firstIncomplete.id : tasks[0].id;
+      }
+
+      const optionsHtml = tasks
+        .map((t) => {
+          const pct = Number(state.progress[t.id] || 0);
+          const sel = t.id === state.focusTaskId ? "selected" : "";
+          const shortName = t.name.length > 52 ? t.name.slice(0, 52) + "..." : t.name;
+          return `<option value="${t.id}" ${sel} style="background:#121024;color:#fff;">[${pct}%] ${shortName}</option>`;
+        })
+        .join("");
+
+      const focusPct = Number(state.progress[state.focusTaskId] || 0);
+
+      bar.innerHTML = `
+        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,240,255,0.28);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.7rem;color:#9c94b8;letter-spacing:0.8px;">✈️ ТАЙМЕР ДО ВЫЕЗДА В АКТАУ</div>
+            <div style="font-size:1.15rem;font-weight:800;color:${daysColor};margin-top:2px;">${daysText}</div>
+          </div>
+          <input type="date" id="addon-dep-date" value="${state.departureDate}" style="background:#18152e;border:1px solid rgba(0,240,255,0.4);color:#fff;padding:6px 10px;border-radius:8px;font-size:0.82rem;color-scheme:dark;cursor:pointer;" />
+        </div>
+        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,77,148,0.28);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:0.7rem;color:#ff4d94;font-weight:700;letter-spacing:0.8px;">🎯 ФОКУС-ЗАДАЧА ДНЯ</span>
+            <span style="font-size:0.75rem;color:#00ff9d;font-weight:700;">Прогресс: ${focusPct}%</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="addon-focus-select" style="flex:1;min-width:0;background:#18152e;border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 8px;border-radius:8px;font-size:0.82rem;cursor:pointer;">
               ${optionsHtml}
             </select>
-            <button id="addon-focus-done" class="btn-done" title="Выполнить фокус-задачу на 100%" style="white-space:nowrap;">✓ 100%</button>
+            <button type="button" id="addon-focus-done" style="background:rgba(0,255,157,0.16);color:#00ff9d;border:1px solid rgba(0,255,157,0.45);padding:6px 10px;border-radius:8px;font-size:0.78rem;font-weight:700;white-space:nowrap;cursor:pointer;">
+              ${focusPct >= 100 ? "✓ Готово" : "✓ 100%"}
+            </button>
           </div>
         </div>
-      </div>
-    `;
+      `;
 
-    const dateInput = document.getElementById("addon-dep-date");
-    if (dateInput) {
-      dateInput.onchange = async (e) => {
-        addonData.departureDate = e.target.value || DEFAULT_DEPARTURE;
-        await saveCloud();
-        renderTopHud();
-      };
-    }
-
-    const focusSelect = document.getElementById("addon-focus-select");
-    if (focusSelect) {
-      focusSelect.onchange = async (e) => {
-        addonData.focusTaskId = e.target.value;
-        await saveCloud();
-        renderTopHud();
-      };
-    }
-
-    const focusDoneBtn = document.getElementById("addon-focus-done");
-    if (focusDoneBtn) {
-      focusDoneBtn.onclick = () => {
-        if (typeof setTaskValue === "function" && addonData.focusTaskId) {
-          setTaskValue(addonData.focusTaskId, 100);
-        }
-      };
-    }
-  }
-
-  function injectTaskTimers() {
-    document.querySelectorAll(".task-row").forEach((row) => {
-      const slider = row.querySelector(".task-slider");
-      if (!slider) return;
-      const taskId = slider.getAttribute("data-task");
-      if (!taskId) return;
-
-      const tagsBox = row.querySelector(".task-tags");
-      const controlsBox = row.querySelector(".task-controls");
-      if (!tagsBox || !controlsBox) return;
-
-      const existingBadge = tagsBox.querySelector(".addon-timer-badge");
-      if (existingBadge) existingBadge.remove();
-
-      const savedDate = addonData.taskTimers[taskId];
-      if (savedDate) {
-        const days = calcDaysLeft(savedDate);
-        const badge = document.createElement("span");
-        badge.className = "tag addon-timer-badge";
-        badge.style.color = days !== null && days <= 3 ? "#ff4d94" : "#00f0ff";
-        badge.style.border = "1px solid rgba(0,240,255,0.35)";
-        badge.textContent = `${formatDaysBadge(days)} (до ${savedDate})`;
-        tagsBox.appendChild(badge);
-      }
-
-      if (!controlsBox.querySelector(".addon-timer-btn")) {
-        const btn = document.createElement("button");
-        btn.className = "btn-ghost addon-timer-btn";
-        btn.style.padding = "4px 7px";
-        btn.style.fontSize = "0.75rem";
-        btn.title = savedDate ? `Таймер до ${savedDate} (нажми чтобы изменить или убрать)` : "Поставить свой счетчик дней на эту задачу";
-        btn.textContent = savedDate ? "⏳" : "⏱";
-        btn.onclick = async (e) => {
-          e.stopPropagation();
-          const cur = addonData.taskTimers[taskId] || "";
-          const input = prompt(
-            "Введи целевую дату для счетчика дней в формате ГГГГ-ММ-ДД (например: 2027-01-15).
-Оставь пустым и нажми ОК, чтобы удалить таймер:",
-            cur
-          );
-          if (input === null) return;
-          const trimmed = input.trim();
-          if (!trimmed) {
-            delete addonData.taskTimers[taskId];
-          } else if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-            addonData.taskTimers[taskId] = trimmed;
-          } else {
-            alert("Неверный формат даты. Используй ГГГГ-ММ-ДД, например 2027-02-01");
-            return;
+      const depInput = document.getElementById("addon-dep-date");
+      if (depInput) {
+        depInput.onchange = (e) => {
+          if (e.target.value) {
+            state.departureDate = e.target.value;
+            if (typeof scheduleSave === "function") scheduleSave();
+            renderHeroBar();
           }
-          await saveCloud();
-          renderAllAddons();
         };
-        controlsBox.insertBefore(btn, controlsBox.firstChild);
       }
-    });
-  }
 
-  function injectCustomTasksUI() {
-    if (typeof APP_DATA === "undefined" || !APP_DATA.modules) return;
-    const container = document.getElementById("modules-container");
-    if (!container) return;
+      const focusSel = document.getElementById("addon-focus-select");
+      if (focusSel) {
+        focusSel.onchange = (e) => {
+          state.focusTaskId = e.target.value;
+          if (typeof scheduleSave === "function") scheduleSave();
+          renderHeroBar();
+        };
+      }
 
-    const cards = container.querySelectorAll(".module-card");
-    APP_DATA.modules.forEach((mod, idx) => {
-      const card = cards[idx];
-      if (!card) return;
-      const body = card.querySelector(".module-body");
-      if (!body) return;
+      const focusBtn = document.getElementById("addon-focus-done");
+      if (focusBtn) {
+        focusBtn.onclick = () => {
+          if (state.focusTaskId && typeof setTaskValue === "function") {
+            const cur = Number(state.progress[state.focusTaskId] || 0);
+            setTaskValue(state.focusTaskId, cur >= 100 ? 0 : 100);
+          }
+        };
+      }
+    }
 
-      const oldBox = body.querySelector(".addon-custom-box");
-      if (oldBox) oldBox.remove();
+    function enhanceRenderedModules() {
+      const container = document.getElementById("modules-container");
+      if (!container) return;
 
-      const tasks = addonData.customTasks[mod.id] || [];
-      const box = document.createElement("div");
-      box.className = "subgroup-box addon-custom-box";
-      box.style.borderColor = "rgba(0, 240, 255, 0.25)";
-
-      let tasksHtml = "";
-      tasks.forEach((t) => {
-        const val = typeof state !== "undefined" && state.progress ? Number(state.progress[t.id] || 0) : 0;
-        tasksHtml += `
-          <div class="task-row ${val >= 100 ? "done" : ""}">
-            <div class="task-info">
-              <div class="task-name">${t.name}</div>
-              <div class="task-tags">
-                <span class="tag" style="color:#00f0ff">★ Своя задача</span>
-                <span class="tag">📅 ${t.deadline || "Без срока"}</span>
-              </div>
-            </div>
-            <div class="task-controls">
-              <input type="range" class="task-slider" min="0" max="100" step="5" value="${val}" data-task="${t.id}" />
-              <input type="number" class="task-num-input" min="0" max="100" value="${val}" data-task="${t.id}" />
-              <button class="btn-done" data-complete="${t.id}">${val >= 100 ? "✓" : "100%"}</button>
-              <button class="btn-ghost" data-del-custom="${mod.id}:${t.id}" title="Удалить свою задачу" style="padding:4px 8px;color:#ff4d94;">✕</button>
-            </div>
-          </div>
-        `;
+      const cards = container.querySelectorAll(".module-card");
+      APP_DATA.modules.forEach((mod, idx) => {
+        const card = cards[idx];
+        if (!card) return;
+        const body = card.querySelector(".module-body");
+        if (body && !body.querySelector(".addon-add-task-wrap")) {
+          const wrap = document.createElement("div");
+          wrap.className = "addon-add-task-wrap";
+          wrap.style.cssText = "display:flex;justify-content:flex-end;margin-top:4px;";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "+ Своя задача";
+          btn.style.cssText =
+            "background:rgba(0,240,255,0.14);color:#00f0ff;border:1px solid rgba(0,240,255,0.45);padding:6px 12px;border-radius:8px;font-size:0.8rem;font-weight:700;cursor:pointer;";
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const name = prompt("Название новой задачи для блока «" + mod.title + "»:");
+            if (!name || !name.trim()) return;
+            const deadline = prompt("Срок или заметка (например: 15.02.2027 или Окно А):", "Свой срок") || "Свой срок";
+            const newTask = {
+              id: "cust_" + Date.now(),
+              modId: mod.id,
+              name: name.trim(),
+              deadline: deadline.trim()
+            };
+            state.customTasks.push(newTask);
+            syncCustomTasksToAppData();
+            if (typeof playBeep === "function") playBeep(580, 0.1);
+            if (typeof scheduleSave === "function") scheduleSave();
+            if (typeof renderModulesOnly === "function") renderModulesOnly();
+            if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
+              updateHeroUI(calcMetrics());
+            }
+          };
+          wrap.appendChild(btn);
+          body.appendChild(wrap);
+        }
       });
 
-      box.innerHTML = `
-        <div class="subgroup-header">
-          <span>⚡ Мои добавленные задачи (${tasks.length})</span>
-          <button class="btn-cyber" data-add-custom="${mod.id}" style="padding:4px 10px;font-size:12px;">+ Своя задача</button>
-        </div>
-        ${tasksHtml || '<div style="font-size:12px;color:#8a94b8;">Нажми «+ Своя задача», чтобы добавить свой шаг в этот модуль</div>'}
-      `;
-      body.appendChild(box);
-    });
+      container.querySelectorAll(".task-row").forEach((row) => {
+        const slider = row.querySelector(".task-slider");
+        if (!slider) return;
+        const taskId = slider.getAttribute("data-task");
+        if (!taskId) return;
+        const nameEl = row.querySelector(".task-name");
+        const taskTitle = nameEl ? nameEl.textContent : "Задача";
 
-    if (typeof bindRoadmapEvents === "function") {
-      bindRoadmapEvents();
+        const tagsBox = row.querySelector(".task-tags");
+        if (tagsBox) {
+          const oldBadge = tagsBox.querySelector(".addon-days-badge");
+          if (oldBadge) oldBadge.remove();
+
+          const customDate = state.taskDeadlines[taskId];
+          if (customDate) {
+            const dLeft = calcDaysLeft(customDate);
+            const badge = document.createElement("span");
+            badge.className = "tag addon-days-badge";
+            badge.style.cursor = "pointer";
+            badge.title = "Нажми, чтобы изменить дату";
+            if (dLeft !== null) {
+              if (dLeft > 0) {
+                badge.textContent = `⏳ ${dLeft} дн. (до ${customDate})`;
+                badge.style.color = dLeft <= 7 ? "#ff2a55" : dLeft <= 30 ? "#ffb800" : "#00f0ff";
+                badge.style.border = "1px solid rgba(0,240,255,0.35)";
+              } else if (dLeft === 0) {
+                badge.textContent = `🔥 СЕГОДНЯ (${customDate})`;
+                badge.style.color = "#ff4d94";
+                badge.style.border = "1px solid rgba(255,77,148,0.45)";
+              } else {
+                badge.textContent = `⚠️ Просрочено на ${Math.abs(dLeft)} дн.`;
+                badge.style.color = "#ff2a55";
+                badge.style.border = "1px solid rgba(255,42,85,0.45)";
+              }
+            }
+            badge.onclick = (e) => {
+              e.stopPropagation();
+              openDatePickerModal(taskId, taskTitle);
+            };
+            tagsBox.appendChild(badge);
+          }
+        }
+
+        const controls = row.querySelector(".task-controls");
+        if (controls) {
+          if (!controls.querySelector(".addon-timer-btn")) {
+            const tBtn = document.createElement("button");
+            tBtn.type = "button";
+            tBtn.className = "addon-timer-btn";
+            tBtn.textContent = "⏱";
+            tBtn.title = "Поставить свой счетчик дней на эту задачу";
+            tBtn.style.cssText =
+              "background:rgba(0,240,255,0.14);color:#00f0ff;border:1px solid rgba(0,240,255,0.35);padding:5px 8px;border-radius:6px;font-size:0.8rem;cursor:pointer;";
+            tBtn.onclick = (e) => {
+              e.stopPropagation();
+              openDatePickerModal(taskId, taskTitle);
+            };
+            controls.appendChild(tBtn);
+          }
+
+          if (taskId.startsWith("cust_") && !controls.querySelector(".addon-del-btn")) {
+            const dBtn = document.createElement("button");
+            dBtn.type = "button";
+            dBtn.className = "addon-del-btn";
+            dBtn.textContent = "✕";
+            dBtn.title = "Удалить свою задачу";
+            dBtn.style.cssText =
+              "background:rgba(255,42,85,0.16);color:#ff6b8b;border:1px solid rgba(255,42,85,0.4);padding:5px 8px;border-radius:6px;font-size:0.8rem;font-weight:700;cursor:pointer;";
+            dBtn.onclick = (e) => {
+              e.stopPropagation();
+              state.customTasks = state.customTasks.filter((t) => t.id !== taskId);
+              delete state.progress[taskId];
+              delete state.taskDeadlines[taskId];
+              if (state.focusTaskId === taskId) state.focusTaskId = "";
+              syncCustomTasksToAppData();
+              if (typeof scheduleSave === "function") scheduleSave();
+              if (typeof renderModulesOnly === "function") renderModulesOnly();
+              if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
+                updateHeroUI(calcMetrics());
+              }
+            };
+            controls.appendChild(dBtn);
+          }
+        }
+      });
+
+      renderHeroBar();
     }
 
-    document.querySelectorAll("[data-add-custom]").forEach((btn) => {
-      btn.onclick = async () => {
-        const modId = btn.getAttribute("data-add-custom");
-        const name = prompt("Название новой задачи:");
-        if (!name || !name.trim()) return;
-        const deadline = prompt("Срок / комментарий (например: до 15.02.2027):", "В процессе") || "В процессе";
-        if (!addonData.customTasks[modId]) addonData.customTasks[modId] = [];
-        addonData.customTasks[modId].push({
-          id: "cust_" + Date.now(),
-          name: name.trim(),
-          deadline: deadline.trim()
-        });
-        await saveCloud();
-        renderAllAddons();
-      };
-    });
+    syncCustomTasksToAppData();
 
-    document.querySelectorAll("[data-del-custom]").forEach((btn) => {
-      btn.onclick = async () => {
-        const [modId, taskId] = btn.getAttribute("data-del-custom").split(":");
-        if (!addonData.customTasks[modId]) return;
-        addonData.customTasks[modId] = addonData.customTasks[modId].filter((x) => x.id !== taskId);
-        if (typeof state !== "undefined" && state.progress && state.progress[taskId] !== undefined) {
-          delete state.progress[taskId];
-          if (typeof scheduleSave === "function") scheduleSave();
-        }
-        await saveCloud();
-        renderAllAddons();
+    if (typeof renderModulesOnly === "function" && !renderModulesOnly._addonWrapped) {
+      const origRender = renderModulesOnly;
+      window.renderModulesOnly = function () {
+        origRender.apply(this, arguments);
+        enhanceRenderedModules();
+      };
+      window.renderModulesOnly._addonWrapped = true;
+    }
+
+    if (typeof loadState === "function" && !loadState._addonWrapped) {
+      const origLoad = loadState;
+      window.loadState = async function () {
+        await origLoad.apply(this, arguments);
+        if (!Array.isArray(state.customTasks)) state.customTasks = [];
+        if (!state.departureDate) state.departureDate = "2027-06-20";
+        if (!state.taskDeadlines || typeof state.taskDeadlines !== "object") state.taskDeadlines = {};
+        syncCustomTasksToAppData();
+        if (typeof renderModulesOnly === "function") renderModulesOnly();
         if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
           updateHeroUI(calcMetrics());
         }
       };
-    });
-  }
-
-  function renderAllAddons() {
-    injectCustomTasksUI();
-    injectTaskTimers();
-    renderTopHud();
-  }
-
-  window.addEventListener("load", async () => {
-    await loadCloud();
-    setTimeout(renderAllAddons, 350);
-
-    if (typeof window.renderModulesOnly === "function") {
-      const origRender = window.renderModulesOnly;
-      window.renderModulesOnly = function () {
-        origRender.apply(this, arguments);
-        renderAllAddons();
-      };
+      window.loadState._addonWrapped = true;
     }
-  });
+
+    if (typeof renderModulesOnly === "function") renderModulesOnly();
+    if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
+      updateHeroUI(calcMetrics());
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(initAddons, 150));
+  } else {
+    setTimeout(initAddons, 150);
+  }
 })();
