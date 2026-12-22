@@ -2,129 +2,73 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#07060d" />
-  <title>AKTAU // 2027 — Киберпанк Сакура Трекер</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AKTAU // 2027 — Cyber-Sakura</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <canvas id="bg-canvas"></canvas>
-  <div class="bg-vignette"></div>
 
-  <div class="app-shell">
-    <!-- HEADER -->
-    <header class="glass-panel top-header">
-      <div class="brand-area">
-        <div class="sync-row">
-          <span id="sync-badge" class="sync-badge offline">● CONNECTING...</span>
-          <span class="mission-tag">ТЮМЕНЬ → АКТАУ (YESSENOV) → ФЛОТ STCW → США</span>
+  <div class="app-wrapper">
+    <header class="top-header">
+      <div class="header-info">
+        <div id="sync-badge" class="sync-badge">● CONNECTING...</div>
+        <div class="header-sub">ТЮМЕНЬ → АКТАУ (YESSENOV) → ФЛОТ STCW → США</div>
+        <h1 class="header-title">AKTAU // 2027</h1>
+        <div class="header-controls">
+          <button id="btn-sound" class="btn-cyber">🔊 Звук: ВКЛ</button>
+          <button id="btn-export" class="btn-cyber pink">📋 Код для ИИ</button>
+          <button id="btn-expand-all" class="btn-cyber">📂 Развернуть всё</button>
         </div>
-        <h1 class="main-title">AKTAU <span class="neon-pink">//</span> 2027</h1>
+        <div id="evo-status" class="evo-status">
+          ЭВОЛЮЦИЯ МИРА: Руины и спящая сакура (Старт) • Выполнено шагов: 0 / 80
+        </div>
       </div>
 
-      <div class="header-controls">
-        <button id="sound-toggle" class="cyber-btn" title="Включить/выключить звук японского киберпанка">
-          🔊 Звук: ВКЛ
-        </button>
-        <button id="export-ai-btn" class="cyber-btn accent" title="Скопировать состояние в JSON для передачи ИИ">
-          📋 Код для ИИ
-        </button>
+      <div class="main-ring-box">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
+            <circle id="main-ring-fill" class="ring-fill" cx="60" cy="60" r="50"
+              stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+          </svg>
+          <div class="ring-text">
+            <div id="main-ring-pct" class="ring-pct">0.0%</div>
+            <div class="ring-label">ШАНС ПЕРЕЕЗДА</div>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- MAIN KPI DASHBOARD -->
-    <section class="glass-panel kpi-dashboard">
-      <div class="main-ring-wrap">
-        <svg class="progress-ring" width="164" height="164" viewBox="0 0 164 164">
-          <circle class="ring-bg" cx="82" cy="82" r="70" stroke-width="11" />
-          <circle id="main-ring-circle" class="ring-fill" cx="82" cy="82" r="70" stroke-width="11"
-                  stroke-dasharray="439.82" stroke-dashoffset="439.82" />
-        </svg>
-        <div class="ring-center-text">
-          <span id="total-percent" class="big-percent">0.0%</span>
-          <span class="ring-sub">ШАНС ПЕРЕЕЗДА</span>
-        </div>
-      </div>
-
-      <div class="kpi-cards">
-        <div class="kpi-card">
-          <span class="kpi-label">ЭВОЛЮЦИЯ МИРА</span>
-          <strong id="evolution-status" class="kpi-val">Руины и спящая сакура (Старт)</strong>
-          <div class="mini-bar-bg"><div id="evolution-bar" class="mini-bar-fill"></div></div>
-        </div>
-
-        <div class="kpi-card">
-          <span class="kpi-label">ВЫПОЛНЕНО ШАГОВ</span>
-          <strong id="tasks-counter" class="kpi-val">0 / 80</strong>
-          <span class="kpi-hint">Двигай ползунки или вводи % вручную</span>
-        </div>
-
-        <div class="kpi-card">
-          <span class="kpi-label">АКТИВНЫЙ ПРОТОКОЛ</span>
-          <strong id="active-protocol-label" class="kpi-val">Основной маршрут (3/4 + 1M ₽)</strong>
-          <span class="kpi-hint">Резервные планы Б/В/Г внизу карты</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- NAVIGATION TABS -->
-    <nav class="tab-nav">
-      <button class="tab-btn active" data-tab="roadmap">🌸 Дорожная карта (80 шагов)</button>
-      <button class="tab-btn" data-tab="finance">💳 Финансы и Фонды</button>
-      <button class="tab-btn" data-tab="schedule">⏱ Режим 8 дней (Окна А/Б)</button>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="tab-roadmap">🌸 Дорожная карта (80 шагов)</button>
+      <button class="tab-btn" data-tab="tab-finance">💳 Финансы и Фонды</button>
+      <button class="tab-btn" data-tab="tab-rhythm">⚡ Режим 8 дней (Окна А/Б)</button>
     </nav>
 
-    <!-- TAB 1: ROADMAP -->
-    <main id="tab-roadmap" class="tab-content active">
-      <div id="modules-container" class="modules-list"></div>
+    <main>
+      <section id="tab-roadmap" class="tab-pane active">
+        <div id="modules-container"></div>
 
-      <!-- EMERGENCY PROTOCOLS -->
-      <section class="glass-panel emergency-section">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title warning-text">⚠️ РЕЗЕРВНЫЕ ПРОТОКОЛЫ (АВАРИЙНЫЙ ВЫХОД)</h2>
-            <p class="section-desc">
-              Не влияют на главный счётчик %, пока тумблер выключен. Включи нужный протокол, если основной план пойдёт не по графику.
-            </p>
+        <div class="protocols-section">
+          <div class="protocols-title">⚠️ РЕЗЕРВНЫЕ ПРОТОКОЛЫ (АВАРИЙНЫЙ ВЫХОД)</div>
+          <div class="protocols-sub">
+            Не влияют на главный счётчик %, пока тумблер выключен. Включи нужный протокол, если основной план пойдёт не по графику.
           </div>
+          <div id="protocols-container"></div>
         </div>
-        <div id="protocols-container" class="protocols-list"></div>
       </section>
-    </main>
 
-    <!-- TAB 2: FINANCE -->
-    <main id="tab-finance" class="tab-content">
-      <div class="finance-grid">
-        <section class="glass-panel">
-          <h2 class="section-title">💰 Доходы и Обязательные Лимиты (Месяц)</h2>
-          <p class="section-desc">Вноси фактические суммы — остаток и прогресс фондов пересчитаются автоматически.</p>
-          <div id="finance-budget-container"></div>
-        </section>
+      <section id="tab-finance" class="tab-pane">
+        <div id="finance-container" class="finance-grid"></div>
+      </section>
 
-        <section class="glass-panel">
-          <h2 class="section-title">🎯 Целевые Фонды Переезда</h2>
-          <p class="section-desc">Отдельные копилки под документы, закрытие долга, билет в Актау и капитал с квартиры.</p>
-          <div id="finance-funds-container"></div>
-        </section>
-      </div>
-    </main>
-
-    <!-- TAB 3: SCHEDULE -->
-    <main id="tab-schedule" class="tab-content">
-      <section class="glass-panel">
-        <h2 class="section-title">🔄 Биоритм 8-дневного цикла (Окно А и Окно Б)</h2>
-        <p class="section-desc">
-          После дневных смен у тебя 2.5 дня (Окно А — для МФЦ, колледжа, суда и теории). После ночных — 1.5 дня (Окно Б — строго отдых, игры и лёгкий фон).
-        </p>
-        <div id="schedule-container" class="schedule-grid"></div>
+      <section id="tab-rhythm" class="tab-pane">
+        <div id="rhythm-container" class="rhythm-grid"></div>
       </section>
     </main>
   </div>
 
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="toast">Скопировано!</div>
-
-  <!-- MODULAR SCRIPTS -->
   <script src="data.js"></script>
   <script src="city.js"></script>
   <script src="sakura.js"></script>

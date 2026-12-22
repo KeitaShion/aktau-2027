@@ -2,169 +2,125 @@ const SUPABASE_URL = 'https://vwxzfpfnmcuambkfirdm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6f9K1VWkG0ICJRrjcNdm6w_sQMoWRMP';
 const RECORD_ID = 'nikita_aktau_2027_v2';
 
-const DEFAULT_FINANCES = [
-  { id: 'f_mort', name: 'Ипотека родителей (ежемесячно)', spent: 0, limit: 25000 },
-  { id: 'f_sub', name: 'Интернет и подписки', spent: 0, limit: 3300 },
-  { id: 'f_debt', name: 'Текущий долг по квартире (4 400 ₽) и ЖКУ', spent: 0, limit: 15000 },
-  { id: 'f_warm', name: 'Теплые вещи на зиму', spent: 0, limit: 12500 },
-  { id: 'f_food', name: 'Еда, проезд и базовый быт', spent: 0, limit: 12000 },
-  { id: 'f_small', name: 'Мелкие радости (чай, сладкое, такси)', spent: 0, limit: 3000 }
-];
-
-const DEFAULT_FUNDS = [
-  { id: 'fd_doc', name: 'Дубликат вкладыша диплома + справки', current: 0, target: 3000 },
-  { id: 'fd_pass', name: 'Загранпаспорт на 10 лет (госпошлина)', current: 0, target: 6000 },
-  { id: 'fd_court', name: 'Суд по 1/4 мамы и нотариус 3/4', current: 0, target: 25000 },
-  { id: 'fd_flat', name: 'Капитал с продажи доли (цель минимум)', current: 0, target: 1000000 },
-  { id: 'fd_move', name: 'Отдельная копилка: билет и 1-й мес. в Актау', current: 0, target: 75000 },
-  { id: 'fd_sea', name: 'Морские сертификаты и медкомиссия РК', current: 0, target: 35000 }
-];
-
-let appState = {
-  tasks: {},
-  protocols: { proto_b: false, proto_c: false, proto_d: false },
-  finances: JSON.parse(JSON.stringify(DEFAULT_FINANCES)),
-  funds: JSON.parse(JSON.stringify(DEFAULT_FUNDS)),
-  soundEnabled: true,
-  activeTab: 'roadmap'
-};
-
+let audioEnabled = true;
 let audioCtx = null;
 
-function playCyberSound(type = 'step') {
-  if (!appState.soundEnabled) return;
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playCyberKoto(isComplete = false) {
+  if (!audioEnabled) return;
   try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    initAudio();
     const now = audioCtx.currentTime;
+    const notes = isComplete ? [293.66, 329.63, 440.00, 587.33, 659.25] : [329.63, 440.00, 587.33];
 
-    if (type === 'complete') {
-      // Японская пентатоника (кото/сямисэн) + глубокий кибер-бас
-      const notes = [293.66, 329.63, 440.00, 587.33, 659.25];
-      notes.forEach((freq, idx) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
-        gain.gain.setValueAtTime(0.001, now + idx * 0.055);
-        gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.055 + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.55);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now + idx * 0.055);
-        osc.stop(now + idx * 0.055 + 0.6);
-      });
-
-      const sub = audioCtx.createOscillator();
-      const subGain = audioCtx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(73.42, now);
-      sub.frequency.exponentialRampToValueAtTime(36.71, now + 0.65);
-      subGain.gain.setValueAtTime(0.28, now);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
-      sub.connect(subGain);
-      subGain.connect(audioCtx.destination);
-      sub.start(now);
-      sub.stop(now + 0.72);
-    } else {
+    notes.forEach((freq, idx) => {
+      const startTime = now + idx * 0.055;
       const osc = audioCtx.createOscillator();
+      const subOsc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.09);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-      osc.connect(gain);
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, startTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.015, startTime + 0.04);
+      osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.15);
+
+      subOsc.type = 'triangle';
+      subOsc.frequency.setValueAtTime(freq * 0.5, startTime);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3200, startTime);
+      filter.frequency.exponentialRampToValueAtTime(420, startTime + 0.65);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.linearRampToValueAtTime(isComplete ? 0.32 : 0.24, startTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + (isComplete ? 0.85 : 0.55));
+
+      osc.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.15);
-    }
+
+      osc.start(startTime);
+      subOsc.start(startTime);
+      osc.stop(startTime + 0.9);
+      subOsc.stop(startTime + 0.9);
+    });
   } catch (e) {}
 }
 
-function getZoneColor(pct) {
-  if (pct < 31) return '#ff3b5c';
-  if (pct < 70) return '#ffb703';
-  return '#00f59b';
+let appState = {
+  steps: {},
+  protocols: { p_half: false, p_nomil: false, p_delay: false },
+  finance: {
+    income: { inc_adv: 18000, inc_sal: 24000, inc_sick: 2200, inc_next: 58000, inc_flat: 0 },
+    expenses: { exp_mort: 25000, exp_subs: 3300, exp_debt: 4400, exp_warm: 12500, exp_food: 12000, exp_misc: 3500 },
+    funds: { f_docs: 0, f_court: 0, f_ticket: 0, f_univer: 0, f_main: 0 }
+  },
+  rhythm: {
+    hours: { h_eng: 0, h_diesel: 0, h_docs: 0, h_rest: 0 }
+  }
+};
+
+function setSyncStatus(status, text) {
+  const badge = document.getElementById('sync-badge');
+  if (!badge) return;
+  badge.className = 'sync-badge ' + status;
+  badge.textContent = text;
 }
 
-function getEvolutionTitle(pct) {
-  if (pct < 15) return 'Руины и спящая сакура (Старт)';
-  if (pct < 31) return 'Пробуждение неона (База собрана)';
-  if (pct < 55) return 'Первые бутоны сакуры (Перелом)';
-  if (pct < 75) return 'Восстановление горизонта (Выход на финиш)';
-  if (pct < 90) return 'Почти полный расцвет (Чемоданное настроение)';
-  return 'ПОЛНЫЙ РАСЦВЕТ САКУРЫ // ДОРОГА В АКТАУ ОТКРЫТА';
-}
-
-function calculateProgress() {
-  let totalWeighted = 0;
-  let completedTasks = 0;
-  let totalTasks = 0;
-  const moduleStats = {};
-
-  ROADMAP_MODULES.forEach(mod => {
-    let modSum = 0;
-    let modCount = 0;
-    mod.groups.forEach(grp => {
-      grp.tasks.forEach(t => {
-        const val = Number(appState.tasks[t.id] || 0);
-        modSum += val;
-        modCount += 1;
-        totalTasks += 1;
-        if (val >= 100) completedTasks += 1;
-      });
-    });
-    const modPct = modCount > 0 ? modSum / modCount : 0;
-    moduleStats[mod.id] = {
-      pct: modPct,
-      contribution: (modPct * mod.weight) / 100
-    };
-    totalWeighted += (modPct * mod.weight) / 100;
-  });
-
-  const protoStats = {};
-  RESERVE_PROTOCOLS.forEach(p => {
-    let pSum = 0;
-    p.tasks.forEach(t => {
-      pSum += Number(appState.tasks[t.id] || 0);
-    });
-    protoStats[p.id] = p.tasks.length > 0 ? pSum / p.tasks.length : 0;
-  });
-
-  return {
-    totalPct: Math.min(100, Math.max(0, totalWeighted)),
-    completedTasks,
-    totalTasks,
-    moduleStats,
-    protoStats
-  };
-}
-
-function setSyncBadge(state, text) {
-  const el = document.getElementById('sync-status');
-  if (!el) return;
-  el.className = 'sync-badge ' + state;
-  el.textContent = text;
-}
-
-function saveLocal() {
+async function loadCloudState() {
+  setSyncStatus('', '● CONNECTING...');
+  const local = localStorage.getItem(RECORD_ID);
+  if (local) {
+    try {
+      const parsed = JSON.parse(local);
+      appState = { ...appState, ...parsed };
+    } catch (e) {}
+  }
   try {
-    localStorage.setItem('aktau_tracker_v2', JSON.stringify(appState));
-  } catch (e) {}
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.${RECORD_ID}&select=payload`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows && rows.length > 0 && rows[0].payload) {
+        appState = { ...appState, ...rows[0].payload };
+        localStorage.setItem(RECORD_ID, JSON.stringify(appState));
+      } else {
+        await saveCloudState(true);
+      }
+      setSyncStatus('ok', '● CLOUD SYNC OK');
+    } else {
+      setSyncStatus('local', '● LOCAL MODE');
+    }
+  } catch (e) {
+    setSyncStatus('local', '● LOCAL MODE');
+  }
+  renderAll();
 }
 
 let saveTimer = null;
-function scheduleSave() {
-  saveLocal();
-  setSyncBadge('sync-wait', '↻ SYNCING...');
+function triggerSave() {
+  localStorage.setItem(RECORD_ID, JSON.stringify(appState));
+  setSyncStatus('', '↻ SYNCING...');
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(pushToCloud, 500);
+  saveTimer = setTimeout(() => saveCloudState(false), 350);
 }
 
-async function pushToCloud() {
+async function saveCloudState(silent = false) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state`, {
       method: 'POST',
@@ -181,372 +137,439 @@ async function pushToCloud() {
       })
     });
     if (res.ok) {
-      setSyncBadge('sync-ok', '● CLOUD SYNC OK');
-    } else {
-      setSyncBadge('sync-local', '● LOCAL MODE');
+      setSyncStatus('ok', '● CLOUD SYNC OK');
+    } else if (!silent) {
+      setSyncStatus('err', '● SYNC ERROR');
     }
   } catch (e) {
-    setSyncBadge('sync-local', '● LOCAL MODE');
+    if (!silent) setSyncStatus('local', '● LOCAL MODE');
   }
 }
 
-async function loadFromCloud() {
-  try {
-    const localRaw = localStorage.getItem('aktau_tracker_v2');
-    if (localRaw) {
-      const parsed = JSON.parse(localRaw);
-      appState = { ...appState, ...parsed };
-    }
-  } catch (e) {}
-
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/tracker_state?id=eq.${RECORD_ID}&select=payload`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
-    });
-    if (res.ok) {
-      const rows = await res.json();
-      if (rows && rows.length > 0 && rows[0].payload) {
-        appState = { ...appState, ...rows[0].payload };
-        saveLocal();
-        setSyncBadge('sync-ok', '● CLOUD SYNC OK');
-      } else {
-        setSyncBadge('sync-ok', '● CLOUD SYNC OK');
-        pushToCloud();
-      }
-    } else {
-      setSyncBadge('sync-local', '● LOCAL MODE');
-    }
-  } catch (e) {
-    setSyncBadge('sync-local', '● LOCAL MODE');
-  }
-  renderAll();
+function getColorByPct(pct) {
+  if (pct < 31) return '#ff3355';
+  if (pct < 70) return '#ffb800';
+  return '#00ff88';
 }
 
-function makeRingSVG(pct, size = 120, stroke = 10) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const offset = c - (pct / 100) * c;
-  const color = getZoneColor(pct);
-  return `
-    <svg width="${size}" height="${size}" class="ring-svg" viewBox="0 0 ${size} ${size}">
-      <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="rgba(255,255,255,0.08)" stroke-width="${stroke}" fill="none" />
-      <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none"
-        stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"
-        transform="rotate(-90 ${size/2} ${size/2})"
-        style="transition: stroke-dashoffset 0.35s ease, stroke 0.35s ease; filter: drop-shadow(0 0 6px ${color});" />
-      <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="#ffffff"
-        font-size="${size * 0.22}px" font-weight="800" font-family="system-ui, sans-serif">${pct.toFixed(size > 80 ? 1 : 0)}%</text>
-    </svg>
-  `;
+function updateRing(svgFillId, textId, pct, radius) {
+  const circle = document.getElementById(svgFillId);
+  const label = document.getElementById(textId);
+  if (!circle || !label) return;
+  const circumference = 2 * Math.PI * radius;
+  circle.style.strokeDasharray = `${circumference} ${circumference}`;
+  const offset = circumference - (Math.min(100, Math.max(0, pct)) / 100) * circumference;
+  circle.style.strokeDashoffset = offset;
+  circle.style.stroke = getColorByPct(pct);
+  label.textContent = `${pct.toFixed(1)}%`;
+  label.style.color = getColorByPct(pct);
 }
 
-function renderAll() {
-  const stats = calculateProgress();
-  window.CURRENT_EVOLUTION_PCT = stats.totalPct;
+let currentMainPct = 0;
 
-  const mainRing = document.getElementById('main-ring-box');
-  if (mainRing) mainRing.innerHTML = makeRingSVG(stats.totalPct, 136, 12);
+function calculateProgress() {
+  if (typeof TRACKER_DATA === 'undefined') return;
+  let totalWeighted = 0;
+  let totalSteps = 0;
+  let doneSteps = 0;
 
-  const mainPctText = document.getElementById('main-pct-text');
-  if (mainPctText) {
-    mainPctText.textContent = `${stats.totalPct.toFixed(1)}% ШАНС ПЕРЕЕЗДА`;
-    mainPctText.style.color = getZoneColor(stats.totalPct);
-  }
-
-  const evoTitle = document.getElementById('evo-title');
-  if (evoTitle) {
-    evoTitle.textContent = getEvolutionTitle(stats.totalPct);
-    evoTitle.style.color = getZoneColor(stats.totalPct);
-  }
-
-  const stepsCounter = document.getElementById('steps-counter');
-  if (stepsCounter) stepsCounter.textContent = `${stats.completedTasks} / ${stats.totalTasks}`;
-
-  const activeProtoLabel = document.getElementById('active-proto-label');
-  if (activeProtoLabel) {
-    const activeNames = RESERVE_PROTOCOLS.filter(p => appState.protocols[p.id]).map(p => p.title.split(':')[0]);
-    activeProtoLabel.textContent = activeNames.length ? `АКТИВЕН РЕЗЕРВ: ${activeNames.join(', ')}` : 'Основной маршрут (3/4 + 1M ₽)';
-  }
-
-  const soundBtn = document.getElementById('sound-toggle');
-  if (soundBtn) soundBtn.textContent = appState.soundEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
-
-  renderRoadmap(stats);
-  renderFinances();
-  renderRhythm();
-}
-
-function updateTaskValue(taskId, rawVal) {
-  let val = Number(rawVal);
-  if (isNaN(val)) val = 0;
-  if (val > 0 && val <= 1 && String(rawVal).includes('.')) val = Math.round(val * 100);
-  val = Math.max(0, Math.min(100, Math.round(val)));
-  const prev = Number(appState.tasks[taskId] || 0);
-  appState.tasks[taskId] = val;
-  if (val === 100 && prev < 100) {
-    playCyberSound('complete');
-  } else if (val !== prev) {
-    playCyberSound('step');
-  }
-  renderAll();
-  scheduleSave();
-}
-
-function renderRoadmap(stats) {
-  const container = document.getElementById('modules-container');
-  if (!container) return;
-  let html = '';
-
-  ROADMAP_MODULES.forEach(mod => {
-    const mStat = stats.moduleStats[mod.id];
-    const color = getZoneColor(mStat.pct);
-    html += `
-      <div class="module-card" style="border-left: 4px solid ${color};">
-        <div class="module-header">
-          <div class="module-ring">${makeRingSVG(mStat.pct, 62, 6)}</div>
-          <div class="module-info">
-            <div class="module-title">${mod.title}</div>
-            <div class="module-meta">Вес в общем шансе: <b>${mod.weight}%</b> • Вклад сейчас: <b style="color:${color}">${mStat.contribution.toFixed(1)}%</b></div>
-          </div>
-        </div>
-        <div class="module-body">
-    `;
-
-    mod.groups.forEach(grp => {
-      html += `<div class="subgroup-box"><div class="subgroup-title">${grp.title}</div>`;
-      grp.tasks.forEach(t => {
-        const val = Number(appState.tasks[t.id] || 0);
-        const tColor = getZoneColor(val);
-        html += `
-          <div class="task-row ${val === 100 ? 'task-done' : ''}">
-            <div class="task-main">
-              <div class="task-text">${t.text}</div>
-              <div class="task-tags">
-                <span class="tag-date">📅 ${t.deadline}</span>
-                <span class="tag-win">⏱ ${t.window}</span>
-              </div>
-            </div>
-            <div class="task-controls">
-              <input type="range" min="0" max="100" value="${val}" class="cyber-slider"
-                style="accent-color:${tColor};"
-                oninput="updateTaskValue('${t.id}', this.value)" />
-              <input type="number" min="0" max="100" value="${val}" class="cyber-num"
-                onchange="updateTaskValue('${t.id}', this.value)" />
-              <button class="btn-done ${val === 100 ? 'active' : ''}"
-                onclick="updateTaskValue('${t.id}', ${val === 100 ? 0 : 100})">100%</button>
-            </div>
-          </div>
-        `;
+  TRACKER_DATA.modules.forEach(mod => {
+    let modSum = 0;
+    let modCount = 0;
+    mod.subgroups.forEach(sg => {
+      sg.steps.forEach(st => {
+        const val = Number(appState.steps[st.id] || 0);
+        modSum += val;
+        modCount += 1;
+        totalSteps += 1;
+        if (val >= 100) doneSteps += 1;
       });
-      html += `</div>`;
+    });
+    const modPct = modCount > 0 ? modSum / modCount : 0;
+    totalWeighted += (modPct * mod.weight) / 100;
+    updateRing(`ring-fill-${mod.id}`, `ring-val-${mod.id}`, modPct, 23);
+    const metaEl = document.getElementById(`mod-meta-${mod.id}`);
+    if (metaEl) metaEl.textContent = `Вес: ${mod.weight}% • Вклад: +${((modPct * mod.weight) / 100).toFixed(1)}%`;
+  });
+
+  if (TRACKER_DATA.protocols) {
+    TRACKER_DATA.protocols.forEach(pr => {
+      let pSum = 0;
+      let pCount = 0;
+      pr.steps.forEach(st => {
+        pSum += Number(appState.steps[st.id] || 0);
+        pCount += 1;
+      });
+      const pPct = pCount > 0 ? pSum / pCount : 0;
+      updateRing(`ring-fill-${pr.id}`, `ring-val-${pr.id}`, pPct, 23);
+    });
+  }
+
+  currentMainPct = totalWeighted;
+  updateRing('main-ring-fill', 'main-ring-pct', totalWeighted, 64);
+
+  const countEl = document.getElementById('steps-counter');
+  if (countEl) countEl.textContent = `${doneSteps} / ${totalSteps}`;
+
+  const evoEl = document.getElementById('evo-status');
+  if (evoEl) {
+    if (totalWeighted < 31) {
+      evoEl.textContent = 'ФАЗА 1: Руины кибер-города и спящая сакура — закладываем фундамент выезда';
+      evoEl.style.borderLeftColor = '#ff3355';
+    } else if (totalWeighted < 70) {
+      evoEl.textContent = 'ФАЗА 2: Неон пробуждается, первые бутоны сакуры распускаются';
+      evoEl.style.borderLeftColor = '#ffb800';
+    } else if (totalWeighted < 90) {
+      evoEl.textContent = 'ФАЗА 3: Город сияет, крона сакуры активно цветет — финишная прямая';
+      evoEl.style.borderLeftColor = '#00ff88';
+    } else {
+      evoEl.textContent = 'ФАЗА 4: Полный расцвет сакуры и киберпанк-горизонт — готовность к Актау 100%';
+      evoEl.style.borderLeftColor = '#ff2a85';
+    }
+  }
+}
+
+function setStepValue(stepId, val) {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(val) || 0)));
+  const prev = Number(appState.steps[stepId] || 0);
+  appState.steps[stepId] = clamped;
+
+  const slider = document.getElementById(`slider-${stepId}`);
+  const numInput = document.getElementById(`num-${stepId}`);
+  const btn = document.getElementById(`btn-${stepId}`);
+  const txt = document.getElementById(`txt-${stepId}`);
+
+  if (slider) slider.value = clamped;
+  if (numInput) numInput.value = clamped;
+  if (btn) {
+    if (clamped >= 100) btn.classList.add('active');
+    else btn.classList.remove('active');
+  }
+  if (txt) {
+    if (clamped >= 100) txt.classList.add('done');
+    else txt.classList.remove('done');
+  }
+
+  if (clamped === 100 && prev < 100) playCyberKoto(true);
+  else if (clamped > prev) playCyberKoto(false);
+
+  calculateProgress();
+  triggerSave();
+}
+
+function renderModules() {
+  const container = document.getElementById('modules-container');
+  if (!container || typeof TRACKER_DATA === 'undefined') return;
+  container.innerHTML = '';
+
+  TRACKER_DATA.modules.forEach((mod, mIdx) => {
+    const card = document.createElement('div');
+    card.className = 'module-card' + (mIdx === 0 ? ' open' : '');
+
+    let sgHtml = '';
+    mod.subgroups.forEach(sg => {
+      let stepsHtml = '';
+      sg.steps.forEach(st => {
+        const val = Number(appState.steps[st.id] || 0);
+        stepsHtml += `
+          <div class="step-row">
+            <div class="step-info">
+              <div id="txt-${st.id}" class="step-text ${val >= 100 ? 'done' : ''}">${st.text}</div>
+              <div class="step-badges">📅 ${st.deadline} &nbsp;|&nbsp; ⏱ ${st.window}</div>
+            </div>
+            <div class="step-controls">
+              <input id="slider-${st.id}" class="step-slider" type="range" min="0" max="100" value="${val}" oninput="setStepValue('${st.id}', this.value)">
+              <input id="num-${st.id}" class="step-num" type="number" min="0" max="100" value="${val}" onchange="setStepValue('${st.id}', this.value)">
+              <button id="btn-${st.id}" class="btn-done ${val >= 100 ? 'active' : ''}" onclick="setStepValue('${st.id}', Number(appState.steps['${st.id}']||0) >= 100 ? 0 : 100)">✓</button>
+            </div>
+          </div>`;
+      });
+      sgHtml += `<div class="subgroup-box"><div class="subgroup-title"><span>${sg.title}</span></div>${stepsHtml}</div>`;
     });
 
-    html += `</div></div>`;
+    card.innerHTML = `
+      <div class="module-header" onclick="this.parentElement.classList.toggle('open')">
+        <div class="module-title-area">
+          <div class="module-tag">МОДУЛЬ ${mIdx + 1}</div>
+          <div class="module-name">${mod.title}</div>
+          <div id="mod-meta-${mod.id}" class="module-meta">Вес: ${mod.weight}%</div>
+        </div>
+        <div class="mini-ring">
+          <svg viewBox="0 0 56 56">
+            <circle class="ring-bg" cx="28" cy="28" r="23"></circle>
+            <circle id="ring-fill-${mod.id}" class="ring-fill" cx="28" cy="28" r="23"></circle>
+          </svg>
+          <div id="ring-val-${mod.id}" class="mini-ring-val">0%</div>
+        </div>
+      </div>
+      <div class="module-body">${sgHtml}</div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function toggleProtocol(pId, e) {
+  e.stopPropagation();
+  appState.protocols[pId] = !appState.protocols[pId];
+  playCyberKoto(appState.protocols[pId]);
+  renderProtocols();
+  calculateProgress();
+  triggerSave();
+}
+
+function renderProtocols() {
+  const container = document.getElementById('protocols-container');
+  if (!container || typeof TRACKER_DATA === 'undefined' || !TRACKER_DATA.protocols) return;
+  container.innerHTML = '';
+
+  TRACKER_DATA.protocols.forEach(pr => {
+    const isOn = !!appState.protocols[pr.id];
+    const card = document.createElement('div');
+    card.className = 'module-card' + (isOn ? ' open' : '');
+    card.style.borderColor = isOn ? 'rgba(0, 255, 136, 0.45)' : 'rgba(255, 51, 85, 0.25)';
+
+    let stepsHtml = '';
+    pr.steps.forEach(st => {
+      const val = Number(appState.steps[st.id] || 0);
+      stepsHtml += `
+        <div class="step-row">
+          <div class="step-info">
+            <div id="txt-${st.id}" class="step-text ${val >= 100 ? 'done' : ''}">${st.text}</div>
+            <div class="step-badges">📅 ${st.deadline} &nbsp;|&nbsp; ⏱ ${st.window}</div>
+          </div>
+          <div class="step-controls">
+            <input id="slider-${st.id}" class="step-slider" type="range" min="0" max="100" value="${val}" oninput="setStepValue('${st.id}', this.value)">
+            <input id="num-${st.id}" class="step-num" type="number" min="0" max="100" value="${val}" onchange="setStepValue('${st.id}', this.value)">
+            <button id="btn-${st.id}" class="btn-done ${val >= 100 ? 'active' : ''}" onclick="setStepValue('${st.id}', Number(appState.steps['${st.id}']||0) >= 100 ? 0 : 100)">✓</button>
+          </div>
+        </div>`;
+    });
+
+    card.innerHTML = `
+      <div class="module-header" onclick="this.parentElement.classList.toggle('open')">
+        <div class="module-title-area">
+          <div class="module-tag" style="color:#ff6a85">${pr.tag}</div>
+          <div class="module-name">${pr.title}</div>
+          <div class="module-meta">${pr.desc}</div>
+        </div>
+        <button class="switch-toggle ${isOn ? 'on' : ''}" onclick="toggleProtocol('${pr.id}', event)">
+          ${isOn ? '● АКТИВЕН' : '○ ВЫКЛЮЧЕН'}
+        </button>
+        <div class="mini-ring">
+          <svg viewBox="0 0 56 56">
+            <circle class="ring-bg" cx="28" cy="28" r="23"></circle>
+            <circle id="ring-fill-${pr.id}" class="ring-fill" cx="28" cy="28" r="23"></circle>
+          </svg>
+          <div id="ring-val-${pr.id}" class="mini-ring-val">0%</div>
+        </div>
+      </div>
+      <div class="module-body"><div class="subgroup-box">${stepsHtml}</div></div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function updateFinance(cat, key, val) {
+  appState.finance[cat][key] = Number(val) || 0;
+  renderFinance();
+  triggerSave();
+}
+
+function renderFinance() {
+  const container = document.getElementById('finance-container');
+  if (!container) return;
+
+  const inc = appState.finance.income;
+  const exp = appState.finance.expenses;
+  const fnd = appState.finance.funds;
+
+  const totalInc = Object.values(inc).reduce((a, b) => a + Number(b || 0), 0);
+  const totalExp = Object.values(exp).reduce((a, b) => a + Number(b || 0), 0);
+  const balance = totalInc - totalExp;
+
+  const fundTargets = [
+    { key: 'f_docs', name: 'Документы РФ (вкладыш + загран 6 000 ₽ + справки)', target: 10000 },
+    { key: 'f_court', name: 'Суд по 1/4 мамы + нотариус (объединение в 3/4)', target: 15000 },
+    { key: 'f_ticket', name: 'Билет Тюмень -> Актау + 1-й месяц жилья и ИИН', target: 65000 },
+    { key: 'f_univer', name: 'Оплата 1-го семестра/года Yessenov University', target: 170000 },
+    { key: 'f_main', name: 'Главный капитал с продажи доли (цель 1 000 000 ₽)', target: 1000000 }
+  ];
+
+  let fundsHtml = '';
+  fundTargets.forEach(ft => {
+    const cur = Number(fnd[ft.key] || 0);
+    const pct = Math.min(100, (cur / ft.target) * 100);
+    fundsHtml += `
+      <div style="margin-bottom:12px;">
+        <div class="fin-row" style="border:none;padding-bottom:2px;">
+          <span>${ft.name}</span>
+          <input class="fin-input" type="number" value="${cur}" onchange="updateFinance('funds','${ft.key}',this.value)">
+        </div>
+        <div style="font-size:11px;color:#8a94b8;display:flex;justify-content:space-between;">
+          <span>Цель: ${ft.target.toLocaleString('ru-RU')} ₽</span>
+          <span style="color:${getColorByPct(pct)};font-weight:700;">${pct.toFixed(1)}%</span>
+        </div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
   });
 
-  container.innerHTML = html;
-
-  const protoContainer = document.getElementById('protocols-container');
-  if (!protoContainer) return;
-  let pHtml = '';
-  RESERVE_PROTOCOLS.forEach(p => {
-    const isOn = !!appState.protocols[p.id];
-    const pPct = stats.protoStats[p.id];
-    const pColor = getZoneColor(pPct);
-    pHtml += `
-      <div class="protocol-card ${isOn ? 'proto-active' : ''}">
-        <div class="proto-header">
-          <div class="proto-left">
-            ${makeRingSVG(pPct, 54, 5)}
-            <div>
-              <div class="proto-title">${p.title}</div>
-              <div class="proto-desc">${p.desc}</div>
-            </div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" ${isOn ? 'checked' : ''} onchange="toggleProtocol('${p.id}', this.checked)">
-            <span class="slider-round"></span>
-          </label>
-        </div>
-        ${isOn ? `
-          <div class="proto-tasks">
-            ${p.tasks.map(t => {
-              const val = Number(appState.tasks[t.id] || 0);
-              return `
-                <div class="task-row ${val === 100 ? 'task-done' : ''}">
-                  <div class="task-main">
-                    <div class="task-text">${t.text}</div>
-                    <div class="task-tags"><span class="tag-date">📅 ${t.deadline}</span></div>
-                  </div>
-                  <div class="task-controls">
-                    <input type="range" min="0" max="100" value="${val}" class="cyber-slider"
-                      oninput="updateTaskValue('${t.id}', this.value)" />
-                    <input type="number" min="0" max="100" value="${val}" class="cyber-num"
-                      onchange="updateTaskValue('${t.id}', this.value)" />
-                    <button class="btn-done ${val === 100 ? 'active' : ''}"
-                      onclick="updateTaskValue('${t.id}', ${val === 100 ? 0 : 100})">100%</button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : ''}
-      </div>
-    `;
-  });
-  protoContainer.innerHTML = pHtml;
-}
-
-function toggleProtocol(id, checked) {
-  appState.protocols[id] = checked;
-  playCyberSound(checked ? 'complete' : 'step');
-  renderAll();
-  scheduleSave();
-}
-
-function updateFinance(idx, field, val) {
-  appState.finances[idx][field] = Math.max(0, Number(val) || 0);
-  renderFinances();
-  scheduleSave();
-}
-
-function updateFund(idx, field, val) {
-  appState.funds[idx][field] = Math.max(0, Number(val) || 0);
-  playCyberSound('step');
-  renderFinances();
-  scheduleSave();
-}
-
-function renderFinances() {
-  const finBox = document.getElementById('finance-list');
-  const fundBox = document.getElementById('funds-list');
-  if (!finBox || !fundBox) return;
-
-  let totalSpent = 0;
-  let totalLimit = 0;
-  finBox.innerHTML = appState.finances.map((f, i) => {
-    totalSpent += f.spent;
-    totalLimit += f.limit;
-    const pct = f.limit > 0 ? Math.min(100, (f.spent / f.limit) * 100) : 0;
-    return `
-      <div class="fin-row">
-        <div class="fin-name">${f.name}</div>
-        <div class="fin-inputs">
-          <label>Факт ₽: <input type="number" value="${f.spent}" onchange="updateFinance(${i}, 'spent', this.value)" /></label>
-          <label>Лимит ₽: <input type="number" value="${f.limit}" onchange="updateFinance(${i}, 'limit', this.value)" /></label>
-        </div>
-        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%; background:${pct > 100 ? '#ff3b5c' : '#00f59b'};"></div></div>
-      </div>
-    `;
-  }).join('') + `<div class="fin-summary">Итого расходы за цикл: <b>${totalSpent.toLocaleString()} ₽</b> из <b>${totalLimit.toLocaleString()} ₽</b> (Остаток лимита: <b>${(totalLimit - totalSpent).toLocaleString()} ₽</b>)</div>`;
-
-  fundBox.innerHTML = appState.funds.map((fd, i) => {
-    const pct = fd.target > 0 ? Math.min(100, (fd.current / fd.target) * 100) : 0;
-    const color = getZoneColor(pct);
-    return `
-      <div class="fund-card">
-        <div class="fund-top">
-          ${makeRingSVG(pct, 58, 5)}
-          <div class="fund-info">
-            <div class="fund-title">${fd.name}</div>
-            <div class="fin-inputs">
-              <label>Накоплено ₽: <input type="number" value="${fd.current}" onchange="updateFund(${i}, 'current', this.value)" /></label>
-              <label>Цель ₽: <input type="number" value="${fd.target}" onchange="updateFund(${i}, 'target', this.value)" /></label>
-            </div>
-          </div>
+  container.innerHTML = `
+    <div class="finance-grid">
+      <div class="card-box">
+        <h3>📥 Поступления (₽)</h3>
+        <div class="fin-row"><span>Аванс декабрь (28.12)</span><input class="fin-input" type="number" value="${inc.inc_adv}" onchange="updateFinance('income','inc_adv',this.value)"></div>
+        <div class="fin-row"><span>Расчет декабрь + премия (13.01)</span><input class="fin-input" type="number" value="${inc.inc_sal}" onchange="updateFinance('income','inc_sal',this.value)"></div>
+        <div class="fin-row"><span>Больничный (21–24.12)</span><input class="fin-input" type="number" value="${inc.inc_sick}" onchange="updateFinance('income','inc_sick',this.value)"></div>
+        <div class="fin-row"><span>Зарплата следующий месяц</span><input class="fin-input" type="number" value="${inc.inc_next}" onchange="updateFinance('income','inc_next',this.value)"></div>
+        <div class="fin-row"><span>Продажа доли квартиры</span><input class="fin-input" type="number" value="${inc.inc_flat}" onchange="updateFinance('income','inc_flat',this.value)"></div>
+        <div class="fin-row" style="font-weight:700;color:#00ff88;border:none;padding-top:10px;">
+          <span>ИТОГО ПОСТУПЛЕНИЙ:</span><span>${totalInc.toLocaleString('ru-RU')} ₽</span>
         </div>
       </div>
-    `;
-  }).join('');
+
+      <div class="card-box">
+        <h3>📤 Обязательные расходы (₽)</h3>
+        <div class="fin-row"><span>Ипотека родителей</span><input class="fin-input" type="number" value="${exp.exp_mort}" onchange="updateFinance('expenses','exp_mort',this.value)"></div>
+        <div class="fin-row"><span>Интернет и подписки</span><input class="fin-input" type="number" value="${exp.exp_subs}" onchange="updateFinance('expenses','exp_subs',this.value)"></div>
+        <div class="fin-row"><span>Текущий долг по квартире</span><input class="fin-input" type="number" value="${exp.exp_debt}" onchange="updateFinance('expenses','exp_debt',this.value)"></div>
+        <div class="fin-row"><span>Теплые вещи на зиму</span><input class="fin-input" type="number" value="${exp.exp_warm}" onchange="updateFinance('expenses','exp_warm',this.value)"></div>
+        <div class="fin-row"><span>Еда, проезд, быт</span><input class="fin-input" type="number" value="${exp.exp_food}" onchange="updateFinance('expenses','exp_food',this.value)"></div>
+        <div class="fin-row"><span>Мелкие траты (чай, сладкое, такси)</span><input class="fin-input" type="number" value="${exp.exp_misc}" onchange="updateFinance('expenses','exp_misc',this.value)"></div>
+        <div class="fin-row" style="font-weight:700;color:${balance >= 0 ? '#00f0ff' : '#ff3355'};border:none;padding-top:10px;">
+          <span>СВОБОДНЫЙ ОСТАТОК:</span><span>${balance.toLocaleString('ru-RU')} ₽</span>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h3>🎯 Целевые фонды переезда</h3>
+        ${fundsHtml}
+      </div>
+    </div>`;
+}
+
+function updateHours(key, val) {
+  appState.rhythm.hours[key] = Number(val) || 0;
+  renderRhythm();
+  triggerSave();
 }
 
 function renderRhythm() {
-  const box = document.getElementById('rhythm-box');
-  if (!box || box.innerHTML.trim() !== '') return;
-  box.innerHTML = `
+  const container = document.getElementById('rhythm-container');
+  if (!container) return;
+  const h = appState.rhythm.hours;
+
+  container.innerHTML = `
     <div class="rhythm-grid">
-      <div class="rhythm-card">
-        <h3>Дни 1–2 и 5–6: Рабочие смены (0 ч на задачи)</h3>
-        <p>Развозка 07:20 / 19:20 → Смена 10,5 ч → Дом → Сон. В эти дни трекер не требует никаких дел — только работа и восстановление.</p>
+      <div class="card-box">
+        <h3 style="color:#00ff88;">🟢 ОКНО А: 2,5 дня после дневных смен</h3>
+        <p style="font-size:12.5px;color:#8a94b8;margin-bottom:10px;">Главное рабочее окно (~30+ часов бодрствования). Используем для дневных учреждений и сложной учебы:</p>
+        <div class="fin-row"><span>🏛 Поездки в колледж, МФЦ, суд, МВД</span><span>Днем</span></div>
+        <div class="fin-row"><span>📞 Звонки по работе и нотариусу</span><span>Днем</span></div>
+        <div class="fin-row"><span>🇬🇧 Английский (грамматика, Marlins)</span><span>45 мин/день</span></div>
+        <div class="fin-row"><span>⚙️ Повторение судовых дизелей</span><span>40 мин/день</span></div>
       </div>
-      <div class="rhythm-card green-border">
-        <h3>Окно А (2,5 дня после дневных смен — Боевое окно)</h3>
-        <p>~30 часов бодрствования. Все поездки в госучреждения (колледж Малиновского 7, МФЦ, суд с мамой, нотариус), звонки по работе, 45 мин английского и 40 мин теории дизелей.</p>
+
+      <div class="card-box">
+        <h3 style="color:#ffb800;">🟡 ОКНО Б: 1,5 дня после ночных смен</h3>
+        <p style="font-size:12.5px;color:#8a94b8;margin-bottom:10px;">Зона восстановления биоритма после прихода со смены в 08:30. Никаких госучреждений и стресса:</p>
+        <div class="fin-row"><span>😴 Отсып и восстановление нервной системы</span><span>Приоритет</span></div>
+        <div class="fin-row"><span>🎮 Игры (S.T.A.L.K.E.R., Cyberpunk, Minecraft)</span><span>Без вины</span></div>
+        <div class="fin-row"><span>🎧 Легкий английский фоном (видео/субтитры)</span><span>20–30 мин</span></div>
       </div>
-      <div class="rhythm-card yellow-border">
-        <h3>Окно Б (1,5 дня после ночных смен — Зона разгрузки)</h3>
-        <p>Половина первого дня уходит на отсып с 08:30. Никаких судов и МФЦ! Только сон, игры (S.T.A.L.K.E.R., Cyberpunk, Minecraft) и 20–30 мин легкого английского на фоне.</p>
+
+      <div class="card-box">
+        <h3>⏱ Трекер накопленных часов подготовки</h3>
+        <div class="fin-row"><span>Английский язык (цель: 120 ч)</span><input class="fin-input" type="number" value="${h.h_eng}" onchange="updateHours('h_eng',this.value)"></div>
+        <div class="fin-row"><span>Теория судовых дизелей (цель: 40 ч)</span><input class="fin-input" type="number" value="${h.h_diesel}" onchange="updateHours('h_diesel',this.value)"></div>
+        <div class="fin-row"><span>Документы, суд и квартира (цель: 50 ч)</span><input class="fin-input" type="number" value="${h.h_docs}" onchange="updateHours('h_docs',this.value)"></div>
+        <div class="fin-row"><span>Качественный отдых и перезагрузка (ч)</span><input class="fin-input" type="number" value="${h.h_rest}" onchange="updateHours('h_rest',this.value)"></div>
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
-function switchTab(tabName) {
-  appState.activeTab = tabName;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+function renderAll() {
+  renderModules();
+  renderProtocols();
+  renderFinance();
+  renderRhythm();
+  calculateProgress();
 }
 
-function toggleSound() {
-  appState.soundEnabled = !appState.soundEnabled;
-  if (appState.soundEnabled) playCyberSound('step');
-  renderAll();
-  scheduleSave();
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+  if (btn) btn.classList.add('active');
+  playCyberKoto(false);
 }
 
-function copyCodeForAI() {
-  const stats = calculateProgress();
+function toggleAudio() {
+  audioEnabled = !audioEnabled;
+  const btn = document.getElementById('btn-audio');
+  if (btn) btn.textContent = audioEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+  if (audioEnabled) playCyberKoto(false);
+}
+
+function exportForAI() {
   const payload = JSON.stringify({
-    totalPct: Number(stats.totalPct.toFixed(2)),
-    completed: `${stats.completedTasks}/${stats.totalTasks}`,
-    protocols: appState.protocols,
-    tasks: appState.tasks,
-    funds: appState.funds
+    totalPct: Number(currentMainPct.toFixed(2)),
+    state: appState
   });
   navigator.clipboard.writeText(payload).then(() => {
-    alert('Код прогресса скопирован! Вставь его в чат ИИ для обновления структуры или добавления целей.');
+    playCyberKoto(true);
+    alert('Код прогресса скопирован! Вставь его в чат помощнику.');
   }).catch(() => {
     prompt('Скопируй этот код вручную:', payload);
   });
 }
 
-// Главный цикл Canvas-фона (объединяет city.js и sakura.js)
-function startCanvasEngine() {
+function initBackgroundLoop() {
   const canvas = document.getElementById('bg-canvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  let w = 0, h = 0;
 
   function resize() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
   }
   window.addEventListener('resize', resize);
   resize();
 
   let lastTime = performance.now();
-  function frame(now) {
+  function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    const pct = Number(window.CURRENT_EVOLUTION_PCT || 0);
 
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    if (currentMainPct < 31) {
+      grad.addColorStop(0, '#06070d');
+      grad.addColorStop(1, '#140914');
+    } else if (currentMainPct < 70) {
+      grad.addColorStop(0, '#080b18');
+      grad.addColorStop(1, '#1b1224');
+    } else {
+      grad.addColorStop(0, '#0a1024');
+      grad.addColorStop(1, '#24122c');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     if (typeof window.drawCyberCity === 'function') {
-      window.drawCyberCity(ctx, w, h, pct, now / 1000, dt);
+      window.drawCyberCity(ctx, canvas.width, canvas.height, currentMainPct, dt, now / 1000);
     }
-    if (typeof window.drawCyberSakura === 'function') {
-      window.drawCyberSakura(ctx, w, h, pct, now / 1000, dt);
+    if (typeof window.drawSakuraTree === 'function') {
+      window.drawSakuraTree(ctx, canvas.width, canvas.height, currentMainPct, dt, now / 1000);
     }
-    requestAnimationFrame(frame);
+
+    requestAnimationFrame(loop);
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(loop);
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  startCanvasEngine();
-  loadFromCloud();
+  initBackgroundLoop();
+  loadCloudState();
 });
