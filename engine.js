@@ -2,18 +2,18 @@ let state = {
   progress: {},
   activeFallbacks: {},
   finance: {
-    selectedMonth: "2026-12",
+    activeMonth: "2026-12",
     months: {},
-    kzFunds: [],
-    usFunds: []
+    funds: {},
+    fundTargets: {},
+    customFunds: { kz: [], us: [] },
+    deletedFunds: {}
   },
   sound: true,
-  collapsed: {},
-  showAllTime: false,
-  savedFlipped: false
+  collapsed: {}
 };
 
-const DEFAULT_MONTHS = [
+const MONTHS_LIST = [
   { id: "2026-12", label: "Декабрь 2026" },
   { id: "2027-01", label: "Январь 2027" },
   { id: "2027-02", label: "Февраль 2027" },
@@ -25,114 +25,76 @@ const DEFAULT_MONTHS = [
 ];
 
 const DEFAULT_KZ_FUNDS = [
-  { id: "kz_1", label: "Второй загранпаспорт РФ на 10 лет (госпошлина)", target: 6000, saved: 0 },
-  { id: "kz_2", label: "Медсправка 075/у, прививки, анализы и фото 3×4", target: 4500, saved: 0 },
-  { id: "kz_3", label: "Нотариальные копии и перевод печатей для вуза РК", target: 4000, saved: 0 },
-  { id: "kz_4", label: "Нотариальные расходы по сделке с долей и ЕГРН", target: 25000, saved: 0 },
-  { id: "kz_5", label: "Билет Тюмень → Актау + багаж и трансфер", target: 24000, saved: 0 },
-  { id: "kz_6", label: "Аренда жилья в Актау на 1-й мес. + депозит", target: 55000, saved: 0 },
-  { id: "kz_7", label: "Нострификация диплома СПО через ЦОН РК", target: 7000, saved: 0 },
-  { id: "kz_8", label: "Оплата 1-го года обучения в Yessenov University", target: 185000, saved: 0 },
-  { id: "kz_9", label: "Оформление РВП, дактилоскопия, ДМС и Kaspi", target: 12000, saved: 0 },
-  { id: "kz_10", label: "Подтверждение морского диплома, УЛМ и ПДНВ в РК", target: 45000, saved: 0 },
-  { id: "kz_11", label: "Неприкосновенный резерв на 2–3 мес. жизни в Актау", target: 130000, saved: 0 }
+  { id: "kz_1", label: "Второй загранпаспорт РФ на 10 лет (госпошлина)", target: 6000 },
+  { id: "kz_2", label: "Медсправка 075/у, прививки, анализы и фото 3×4", target: 4500 },
+  { id: "kz_3", label: "Нотариальные копии и перевод печатей для вуза РК", target: 4000 },
+  { id: "kz_4", label: "Нотариальные расходы по сделке с долей и ЕГРН", target: 25000 },
+  { id: "kz_5", label: "Билет Тюмень → Актау + багаж и трансфер", target: 24000 },
+  { id: "kz_6", label: "Аренда жилья в Актау на 1-й месяц + депозит", target: 55000 },
+  { id: "kz_7", label: "Госпошлина за нострификацию диплома в ЦОН РК", target: 7000 },
+  { id: "kz_8", label: "Оплата 1-го года обучения в Yessenov University", target: 185000 },
+  { id: "kz_9", label: "Оформление РВП, дактилоскопия, ДМС, сим/Kaspi", target: 12000 },
+  { id: "kz_10", label: "Подтверждение морского диплома, УЛМ, ПДНВ и медкомиссия РК", target: 45000 },
+  { id: "kz_11", label: "Подушка безопасности в Актау на 2–3 месяца жизни", target: 130000 }
 ];
 
 const DEFAULT_US_FUNDS = [
-  { id: "us_1", label: "Официальный сертификат Marlins English Test", target: 15000, saved: 0 },
-  { id: "us_2", label: "Транзитно-экипажная виза США C1/D (сбор и выезд)", target: 45000, saved: 0 },
-  { id: "us_3", label: "Международная медкомиссия ENG1 и пакет STCW", target: 50000, saved: 0 },
-  { id: "us_4", label: "Эвалюация диплома механика в США (WES / ECE)", target: 35000, saved: 0 },
-  { id: "us_5", label: "Инженерный экзамен / лицензирование (NCEES FE / USCG)", target: 60000, saved: 0 },
-  { id: "us_6", label: "Иммиграционный кейс EB-2 NIW / O-1 (юрист и подача)", target: 250000, saved: 0 },
-  { id: "us_7", label: "Консульский сбор иммиграционной визы и медосмотр", target: 85000, saved: 0 },
-  { id: "us_8", label: "Перелет в США, страховка и жилье на 2 месяца", target: 320000, saved: 0 },
-  { id: "us_9", label: "Валютная подушка на первые 3 месяца адаптации в США", target: 450000, saved: 0 }
+  { id: "us_1", label: "Официальный сертификат Marlins English Test", target: 15000 },
+  { id: "us_2", label: "Американская транзитно-экипажная виза C1/D", target: 45000 },
+  { id: "us_3", label: "Международная морская медкомиссия (ENG1) и STCW", target: 50000 },
+  { id: "us_4", label: "Эвалюация диплома инженера-механика в США (WES)", target: 35000 },
+  { id: "us_5", label: "Профессиональные экзамены / лицензирование (NCEES / USCG)", target: 60000 },
+  { id: "us_6", label: "Иммиграционный кейс (адвокат и петиция EB-2 NIW / O-1)", target: 250000 },
+  { id: "us_7", label: "Консульский сбор иммиграционной визы и медосмотр", target: 85000 },
+  { id: "us_8", label: "Перелет в США, страховка и жилье на 2 месяца", target: 320000 },
+  { id: "us_9", label: "Валютная подушка на первые 3 месяца адаптации в США", target: 450000 }
+];
+
+const DEFAULT_DEC_MAIN = [
+  { id: "dec_m1", label: "Ипотека родителей (обязательно) (ориентир 25 000 ₽)", val: 0 },
+  { id: "dec_m2", label: "Квартирный долг (твой 4 400 ₽ + ЖКУ) (ориентир 15 000 ₽)", val: 0 }
+];
+
+const DEFAULT_DEC_SEC = [
+  { id: "dec_s1", label: "Интернет и подписки (ориентир 3 300 ₽)", val: 0 },
+  { id: "dec_s2", label: "Теплые вещи и обувь (разово) (ориентир 12 500 ₽)", val: 0 },
+  { id: "dec_s3", label: "Еда, проезд, быт (ориентир 12 000 ₽)", val: 0 },
+  { id: "dec_s4", label: "Мелкие траты (чай, сладкое, такси) (ориентир 4 000 ₽)", val: 0 }
 ];
 
 let supabaseClient = null;
 let saveTimer = null;
-
-function ensureFinanceStructure() {
-  if (!state.finance) state.finance = {};
-  if (!state.finance.selectedMonth) state.finance.selectedMonth = "2026-12";
-  if (!state.finance.months) state.finance.months = {};
-
-  DEFAULT_MONTHS.forEach((m) => {
-    if (!state.finance.months[m.id]) {
-      state.finance.months[m.id] = {
-        income: m.id === "2026-12"
-          ? [
-              { id: "inc_1", label: "Аванс Пятёрочка (28.12)", val: 16800 },
-              { id: "inc_2", label: "Расчет Пятёрочка + больничный (13.01)", val: 21500 },
-              { id: "inc_3", label: "Зарплата на новом месте", val: 0 },
-              { id: "inc_4", label: "Продажа доли квартиры (3/4 или 1/2)", val: 0 }
-            ]
-          : [
-              { id: "inc_m1", label: "Зарплата (аванс + расчет)", val: 0 },
-              { id: "inc_m2", label: "Подработка / прочие поступления", val: 0 }
-            ],
-        primaryExp: [
-          { id: "pexp_1", label: "Ипотека родителей (обязательно 25 000 ₽)", val: 0 },
-          { id: "pexp_2", label: "Квартирный долг (твой 4 400 ₽ + ЖКУ)", val: 0 }
-        ],
-        secondaryExp: [
-          { id: "sexp_1", label: "Интернет и подписки (ориентир 3 300 ₽)", val: 0 },
-          { id: "sexp_2", label: "Теплые вещи и обувь (разово 12 500 ₽)", val: 0 },
-          { id: "sexp_3", label: "Еда, проезд, быт (ориентир 12 000 ₽)", val: 0 },
-          { id: "sexp_4", label: "Мелкие траты (чай, сладкое, такси 4 000 ₽)", val: 0 }
-        ],
-        savedDeposits: [],
-        spentSavings: []
-      };
-    } else {
-      const md = state.finance.months[m.id];
-      if (!Array.isArray(md.income)) md.income = [];
-      if (!Array.isArray(md.primaryExp)) md.primaryExp = [];
-      if (!Array.isArray(md.secondaryExp)) md.secondaryExp = [];
-      if (!Array.isArray(md.savedDeposits)) md.savedDeposits = [];
-      if (!Array.isArray(md.spentSavings)) md.spentSavings = [];
-    }
-  });
-
-  if (!Array.isArray(state.finance.kzFunds) || state.finance.kzFunds.length === 0) {
-    state.finance.kzFunds = JSON.parse(JSON.stringify(DEFAULT_KZ_FUNDS));
-  }
-  if (!Array.isArray(state.finance.usFunds) || state.finance.usFunds.length === 0) {
-    state.finance.usFunds = JSON.parse(JSON.stringify(DEFAULT_US_FUNDS));
-  }
-}
+let showAllTimeSummary = false;
+let savingsFlipped = false;
 
 function initSupabase() {
   try {
-    if (window.supabase && typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey) {
+    if (window.supabase && SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey) {
       supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
     }
-  } catch (e) {
-    console.warn("Supabase init fallback to local", e);
-  }
+  } catch (e) {}
 }
 
 function playBeep(freq = 580, duration = 0.14) {
   if (!state.sound) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc1 = ctx.createOscillator();
+    const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc1.type = "triangle";
+    osc.type = "triangle";
     osc2.type = "sine";
-    osc1.frequency.setValueAtTime(freq, ctx.currentTime);
-    osc1.frequency.exponentialRampToValueAtTime(freq * 1.5, ctx.currentTime + duration);
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.4, ctx.currentTime + duration);
     osc2.frequency.setValueAtTime(freq * 0.5, ctx.currentTime);
     gain.gain.setValueAtTime(0.18, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-    osc1.connect(gain);
+    osc.connect(gain);
     osc2.connect(gain);
     gain.connect(ctx.destination);
-    osc1.start();
+    osc.start();
     osc2.start();
-    osc1.stop(ctx.currentTime + duration);
+    osc.stop(ctx.currentTime + duration);
     osc2.stop(ctx.currentTime + duration);
   } catch (e) {}
 }
@@ -152,14 +114,67 @@ function getStageLabel(pct) {
   return "ПОЛНАЯ ГОТОВНОСТЬ К ВЫЛЕТУ";
 }
 
+function ensureMonthData(monthId) {
+  if (!state.finance) state.finance = {};
+  if (!state.finance.months) state.finance.months = {};
+  if (!state.finance.activeMonth) state.finance.activeMonth = "2026-12";
+  if (!state.finance.funds) state.finance.funds = {};
+  if (!state.finance.fundTargets) state.finance.fundTargets = {};
+  if (!state.finance.customFunds) state.finance.customFunds = { kz: [], us: [] };
+  if (!state.finance.deletedFunds) state.finance.deletedFunds = {};
+
+  if (!state.finance.months[monthId]) {
+    if (monthId === "2026-12") {
+      state.finance.months[monthId] = {
+        income: [
+          { id: "dec_i1", label: "Аванс Пятёрочка (28.12)", val: 0 },
+          { id: "dec_i2", label: "Расчет Пятёрочка + больничный (13.01)", val: 0 },
+          { id: "dec_i3", label: "Зарплата на новом месте", val: 0 },
+          { id: "dec_i4", label: "Продажа доли квартиры (3/4 или 1/2)", val: 0 }
+        ],
+        mainExpenses: JSON.parse(JSON.stringify(DEFAULT_DEC_MAIN)),
+        secExpenses: JSON.parse(JSON.stringify(DEFAULT_DEC_SEC)),
+        savedItems: [],
+        spentSavings: []
+      };
+    } else {
+      state.finance.months[monthId] = {
+        income: [],
+        mainExpenses: [],
+        secExpenses: [],
+        savedItems: [],
+        spentSavings: []
+      };
+    }
+  }
+
+  const m = state.finance.months[monthId];
+  if (!m.income) m.income = [];
+  if (!m.mainExpenses) m.mainExpenses = [];
+  if (!m.secExpenses) m.secExpenses = [];
+  if (!m.savedItems) m.savedItems = [];
+  if (!m.spentSavings) m.spentSavings = [];
+
+  if (monthId === "2026-12") {
+    if (m.mainExpenses.length === 0) {
+      m.mainExpenses = JSON.parse(JSON.stringify(DEFAULT_DEC_MAIN));
+    }
+    if (m.secExpenses.length === 0) {
+      m.secExpenses = JSON.parse(JSON.stringify(DEFAULT_DEC_SEC));
+    }
+  }
+  return m;
+}
+
 async function loadState() {
   const localRaw = localStorage.getItem("aktau_tracker_v1");
   if (localRaw) {
     try {
-      state = Object.assign(state, JSON.parse(localRaw));
+      const parsed = JSON.parse(localRaw);
+      state = Object.assign(state, parsed);
     } catch (e) {}
   }
-  ensureFinanceStructure();
+  ensureMonthData("2026-12");
 
   const badge = document.getElementById("sync-status");
   if (supabaseClient) {
@@ -172,25 +187,21 @@ async function loadState() {
 
       if (!error && data && data.payload) {
         state = Object.assign(state, data.payload);
-        ensureFinanceStructure();
+        ensureMonthData("2026-12");
         localStorage.setItem("aktau_tracker_v1", JSON.stringify(state));
-        if (badge) {
-          badge.textContent = "● CLOUD SYNC OK";
-          badge.classList.remove("offline");
-        }
+        badge.textContent = "● CLOUD SYNC OK";
+        badge.classList.remove("offline");
       } else if (!error) {
         await pushToCloud();
-      } else if (badge) {
+      } else {
         badge.textContent = "● LOCAL MODE";
         badge.classList.add("offline");
       }
     } catch (e) {
-      if (badge) {
-        badge.textContent = "● LOCAL MODE";
-        badge.classList.add("offline");
-      }
+      badge.textContent = "● LOCAL MODE";
+      badge.classList.add("offline");
     }
-  } else if (badge) {
+  } else {
     badge.textContent = "● LOCAL MODE";
     badge.classList.add("offline");
   }
@@ -200,25 +211,21 @@ async function pushToCloud() {
   localStorage.setItem("aktau_tracker_v1", JSON.stringify(state));
   if (!supabaseClient) return;
   const badge = document.getElementById("sync-status");
-  if (badge) badge.textContent = "↻ SYNCING...";
+  badge.textContent = "↻ SYNCING...";
   try {
     const { error } = await supabaseClient
       .from("tracker_state")
       .upsert({ id: "nikita_main", payload: state, updated_at: new Date().toISOString() });
-    if (badge) {
-      if (!error) {
-        badge.textContent = "● CLOUD SYNC OK";
-        badge.classList.remove("offline");
-      } else {
-        badge.textContent = "● SYNC ERROR";
-        badge.classList.add("offline");
-      }
-    }
-  } catch (e) {
-    if (badge) {
-      badge.textContent = "● OFFLINE SAVED";
+    if (!error) {
+      badge.textContent = "● CLOUD SYNC OK";
+      badge.classList.remove("offline");
+    } else {
+      badge.textContent = "● SYNC ERROR";
       badge.classList.add("offline");
     }
+  } catch (e) {
+    badge.textContent = "● OFFLINE SAVED";
+    badge.classList.add("offline");
   }
 }
 
@@ -271,33 +278,22 @@ function updateHeroUI(metrics) {
   const pct = metrics.totalPct;
   const color = getColorByPercent(pct);
   const ring = document.getElementById("main-ring-progress");
-  if (ring) {
-    const circumference = 477.5;
-    ring.style.strokeDashoffset = circumference - (pct / 100) * circumference;
-    ring.style.stroke = color;
-    ring.style.filter = `drop-shadow(0 0 10px ${color})`;
-  }
+  const circumference = 477.5;
+  ring.style.strokeDashoffset = circumference - (pct / 100) * circumference;
+  ring.style.stroke = color;
+  ring.style.filter = `drop-shadow(0 0 10px ${color})`;
 
   const pctText = document.getElementById("main-percent");
-  if (pctText) {
-    pctText.textContent = `${pct.toFixed(1)}%`;
-    pctText.style.color = color;
-  }
+  pctText.textContent = `${pct.toFixed(1)}%`;
+  pctText.style.color = color;
 
   const stageEl = document.getElementById("evolution-stage");
-  if (stageEl) {
-    stageEl.textContent = getStageLabel(pct);
-    stageEl.style.color = color;
-  }
+  stageEl.textContent = getStageLabel(pct);
+  stageEl.style.color = color;
 
-  const counterEl = document.getElementById("tasks-counter");
-  if (counterEl) counterEl.textContent = `${metrics.completedTasks} / ${metrics.totalTasks}`;
-
-  const fbLabel = document.getElementById("active-fallback-label");
-  if (fbLabel) {
-    fbLabel.textContent =
-      metrics.activeFbNames.length > 0 ? metrics.activeFbNames.join(" + ") : "Основной план (3/4 + 1M ₽)";
-  }
+  document.getElementById("tasks-counter").textContent = `${metrics.completedTasks} / ${metrics.totalTasks}`;
+  document.getElementById("active-fallback-label").textContent =
+    metrics.activeFbNames.length > 0 ? metrics.activeFbNames.join(" + ") : "Основной план (3/4 + 1M ₽)";
 
   window.currentEvolutionPct = pct;
 }
@@ -307,9 +303,9 @@ function setTaskValue(taskId, rawVal) {
   const prev = Number(state.progress[taskId] || 0);
   state.progress[taskId] = val;
   if (val === 100 && prev < 100) {
-    playBeep(660, 0.18);
+    playBeep(660, 0.16);
   } else if (val > prev) {
-    playBeep(440, 0.08);
+    playBeep(440, 0.06);
   }
   scheduleSave();
   renderModulesOnly();
@@ -319,7 +315,6 @@ function setTaskValue(taskId, rawVal) {
 function renderModulesOnly() {
   const metrics = calcMetrics();
   const container = document.getElementById("modules-container");
-  if (!container) return;
   container.innerHTML = "";
 
   APP_DATA.modules.forEach((mod) => {
@@ -385,7 +380,6 @@ function renderModulesOnly() {
   });
 
   const fbContainer = document.getElementById("fallbacks-container");
-  if (!fbContainer) return;
   fbContainer.innerHTML = "";
   APP_DATA.fallbacks.forEach((fb) => {
     const isActive = !!state.activeFallbacks[fb.id];
@@ -454,6 +448,7 @@ function bindRoadmapEvents() {
 
   document.querySelectorAll(".task-slider").forEach((sl) => {
     sl.oninput = (e) => {
+      const id = sl.getAttribute("data-task");
       const num = sl.parentElement.querySelector(".task-num-input");
       if (num) num.value = e.target.value;
     };
@@ -476,7 +471,7 @@ function bindRoadmapEvents() {
     chk.onchange = (e) => {
       const id = chk.getAttribute("data-fb-toggle");
       state.activeFallbacks[id] = e.target.checked;
-      playBeep(520, 0.12);
+      playBeep(520, 0.1);
       scheduleSave();
       renderModulesOnly();
       updateHeroUI(calcMetrics());
@@ -484,176 +479,225 @@ function bindRoadmapEvents() {
   });
 }
 
-function renderFinance() {
-  ensureFinanceStructure();
-  const container = document.getElementById("finance-container");
-  if (!container) return;
+function getFundsList(region) {
+  const base = region === "kz" ? DEFAULT_KZ_FUNDS : DEFAULT_US_FUNDS;
+  const custom = (state.finance.customFunds && state.finance.customFunds[region]) || [];
+  const deleted = state.finance.deletedFunds || {};
+  return [...base, ...custom].filter((item) => !deleted[item.id]);
+}
 
-  const curMonthId = state.finance.selectedMonth;
-  const curMonthObj = DEFAULT_MONTHS.find((m) => m.id === curMonthId) || DEFAULT_MONTHS[0];
-  const md = state.finance.months[curMonthId];
-
-  const sumArr = (arr) => arr.reduce((acc, x) => acc + (Number(x.val) || 0), 0);
-  const incTotal = sumArr(md.income);
-  const primTotal = sumArr(md.primaryExp);
-  const secTotal = sumArr(md.secondaryExp);
-  const savedTotal = sumArr(md.savedDeposits);
-  const spentSavedTotal = sumArr(md.spentSavings);
-
-  const kzPaidTotal = state.finance.kzFunds.reduce((acc, x) => acc + (Number(x.saved) || 0), 0);
-  const usPaidTotal = state.finance.usFunds.reduce((acc, x) => acc + (Number(x.saved) || 0), 0);
-  const fundsPaidTotal = kzPaidTotal + usPaidTotal;
-
-  let allInc = 0, allPrim = 0, allSec = 0, allSaved = 0, allSpentSaved = 0;
-  Object.values(state.finance.months).forEach((m) => {
-    allInc += sumArr(m.income || []);
-    allPrim += sumArr(m.primaryExp || []);
-    allSec += sumArr(m.secondaryExp || []);
-    allSaved += sumArr(m.savedDeposits || []);
-    allSpentSaved += sumArr(m.spentSavings || []);
+function calcTotalFundsSpent() {
+  let total = 0;
+  ["kz", "us"].forEach((reg) => {
+    getFundsList(reg).forEach((item) => {
+      total += Number(state.finance.funds[item.id] || 0);
+    });
   });
+  return total;
+}
 
-  const monthFree = incTotal - primTotal - secTotal - savedTotal - fundsPaidTotal;
-  const allTimeFree = allInc - allPrim - allSec - allSaved - fundsPaidTotal;
+function renderFinance() {
+  const container = document.getElementById("finance-container");
+  const activeMonth = state.finance.activeMonth || "2026-12";
+  const mData = ensureMonthData(activeMonth);
+  const monthObj = MONTHS_LIST.find((x) => x.id === activeMonth) || MONTHS_LIST[0];
 
-  const scrollBoxStyle = "max-height: 155px; overflow-y: auto; padding-right: 4px;";
+  const scrollBoxStyle = "max-height: 175px; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #ff4d94 rgba(255,255,255,0.06);";
 
-  const renderMonthRows = (arr, listKey) => {
-    if (!arr.length) {
-      return `<div style="font-size:0.8rem; color:var(--text-dim); padding:10px 0;">Пока пусто. Нажми кнопку сверху, чтобы добавить запись.</div>`;
-    }
-    return arr
-      .map(
-        (item, idx) => `
-      <div class="fin-row">
-        <input type="text" class="fin-label-inp" data-m-list="${listKey}" data-m-idx="${idx}" value="${item.label.replace(/"/g, "&quot;")}" style="flex:1; background:transparent; border:1px solid transparent; color:var(--text-main); font-size:0.85rem; padding:3px 5px; border-radius:6px;" />
-        <input type="number" class="fin-input" data-m-val="${listKey}" data-m-idx="${idx}" value="${item.val}" style="width:92px;" />
-        <button class="btn-ghost" data-m-del="${listKey}" data-m-idx="${idx}" style="padding:4px 8px; color:var(--neon-red); border-color:rgba(255,42,85,0.35);" title="Удалить">✕</button>
-      </div>
-    `
-      )
-      .join("");
-  };
-
-  const renderFundRows = (arr, fundKey) => {
-    if (!arr.length) {
-      return `<div style="font-size:0.8rem; color:var(--text-dim); padding:10px 0;">Список пуст.</div>`;
-    }
-    return arr
-      .map((item, idx) => {
-        const target = Math.max(1, Number(item.target) || 1);
-        const saved = Number(item.saved) || 0;
-        const pct = Math.min(100, (saved / target) * 100);
-        const color = getColorByPercent(pct);
-        const isClosed = saved >= target;
-        return `
-        <div style="padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:5px;">
-            <input type="text" data-f-label="${fundKey}" data-f-idx="${idx}" value="${item.label.replace(/"/g, "&quot;")}" style="flex:1; background:transparent; border:1px solid transparent; color:var(--text-main); font-size:0.84rem; font-weight:600; padding:2px 4px;" />
-            <button class="btn-done" data-f-close="${fundKey}" data-f-idx="${idx}" style="padding:3px 7px; font-size:0.72rem;">${isClosed ? "✓ Оплачено" : "Закрыть"}</button>
-            <button class="btn-ghost" data-f-del="${fundKey}" data-f-idx="${idx}" style="padding:3px 7px; color:var(--neon-red); border-color:rgba(255,42,85,0.35);">✕</button>
-          </div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.75rem; color:var(--text-dim);">
-            <span>Внесено: <input type="number" class="fin-input" data-f-saved="${fundKey}" data-f-idx="${idx}" value="${saved}" style="width:84px; padding:3px 6px; font-size:0.78rem;" /> ₽</span>
-            <span>Цена: <input type="number" class="fin-input" data-f-target="${fundKey}" data-f-idx="${idx}" value="${target}" style="width:84px; padding:3px 6px; font-size:0.78rem;" /> ₽</span>
-            <span style="color:${color}; font-weight:700;">${pct.toFixed(0)}%</span>
-          </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill" style="width:${pct}%; background:${color};"></div>
-          </div>
-        </div>
-      `;
-      })
-      .join("");
-  };
-
-  const monthPills = DEFAULT_MONTHS.map(
+  const monthsTabsHtml = MONTHS_LIST.map(
     (m) => `
-    <button class="btn-ghost ${m.id === curMonthId ? "btn-neon" : ""}" data-select-month="${m.id}" style="padding:6px 12px; font-size:0.8rem;">
-      ${m.label}
-    </button>
-  `
+      <button class="btn-ghost" data-month-select="${m.id}" style="padding:6px 12px; font-size:0.78rem; ${
+        m.id === activeMonth
+          ? "background:rgba(255,77,148,0.28); border-color:#ff4d94; color:#fff; box-shadow:0 0 10px rgba(255,77,148,0.35);"
+          : ""
+      }">${m.label}</button>
+    `
   ).join("");
 
-  container.innerHTML = `
-    <div class="fin-card glass" style="grid-column: 1 / -1; padding:12px 16px;">
-      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
-        <span style="font-size:0.82rem; font-weight:700; color:var(--neon-cyan);">📅 ВЫБОР МЕСЯЦА УЧЕТА:</span>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">${monthPills}</div>
-      </div>
-    </div>
+  function buildListRows(list, listKey) {
+    if (!list.length) {
+      return `<div style="font-size:0.8rem; color:var(--text-dim); padding:14px 0;">Пока пусто. Нажми кнопку сверху, чтобы добавить запись.</div>`;
+    }
+    return list
+      .map(
+        (item, idx) => `
+        <div class="fin-row" style="gap:6px;">
+          <input type="text" class="fin-label-inp" data-list-key="${listKey}" data-idx="${idx}" value="${item.label.replace(/"/g, "&quot;")}"
+            style="flex:1; min-width:100px; background:transparent; border:1px solid transparent; color:var(--text-main); font-size:0.83rem; padding:3px 5px; border-radius:6px;" />
+          <input type="number" class="fin-input" data-list-val="${listKey}" data-idx="${idx}" value="${Number(item.val || 0)}" style="width:90px;" />
+          <button class="btn-ghost" data-del-row="${listKey}" data-idx="${idx}" title="Удалить"
+            style="padding:4px 7px; font-size:0.75rem; color:#ff4d79; border-color:rgba(255,77,121,0.3);">✕</button>
+        </div>
+      `
+      )
+      .join("");
+  }
 
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="margin:0; color:var(--neon-gold);">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" data-add-m="income" style="padding:4px 9px; font-size:0.75rem;">+ Пополнение</button>
-      </div>
-      <div style="${scrollBoxStyle}">${renderMonthRows(md.income, "income")}</div>
-    </div>
+  const incTotal = mData.income.reduce((s, x) => s + Number(x.val || 0), 0);
+  const mainTotal = mData.mainExpenses.reduce((s, x) => s + Number(x.val || 0), 0);
+  const secTotal = mData.secExpenses.reduce((s, x) => s + Number(x.val || 0), 0);
+  const savedTotal = mData.savedItems.reduce((s, x) => s + Number(x.val || 0), 0);
+  const spentSavingsTotal = mData.spentSavings.reduce((s, x) => s + Number(x.val || 0), 0);
 
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="margin:0; color:var(--neon-pink);">🏛️ Расходы основные: ${primTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" data-add-m="primaryExp" style="padding:4px 9px; font-size:0.75rem;">+ Основная</button>
-      </div>
-      <div style="${scrollBoxStyle}">${renderMonthRows(md.primaryExp, "primaryExp")}</div>
-    </div>
+  let allInc = 0, allMain = 0, allSec = 0, allSaved = 0, allSpentSav = 0;
+  Object.values(state.finance.months || {}).forEach((md) => {
+    allInc += (md.income || []).reduce((s, x) => s + Number(x.val || 0), 0);
+    allMain += (md.mainExpenses || []).reduce((s, x) => s + Number(x.val || 0), 0);
+    allSec += (md.secExpenses || []).reduce((s, x) => s + Number(x.val || 0), 0);
+    allSaved += (md.savedItems || []).reduce((s, x) => s + Number(x.val || 0), 0);
+    allSpentSav += (md.spentSavings || []).reduce((s, x) => s + Number(x.val || 0), 0);
+  });
 
-    <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="margin:0; color:var(--neon-cyan);">🧾 Расходы вторичные: ${secTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" data-add-m="secondaryExp" style="padding:4px 9px; font-size:0.75rem;">+ Вторичная</button>
-      </div>
-      <div style="${scrollBoxStyle}">${renderMonthRows(md.secondaryExp, "secondaryExp")}</div>
-    </div>
+  const totalFundsSpent = calcTotalFundsSpent();
+  const monthFree = incTotal - mainTotal - secTotal - savedTotal - totalFundsSpent;
+  const allTimeFree = allInc - allMain - allSec - allSaved - totalFundsSpent;
 
-    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">
+  function renderFundColumn(region, title, addBtnLabel, accentColor) {
+    const list = getFundsList(region);
+    let colSaved = 0;
+    let colTarget = 0;
+    list.forEach((item) => {
+      const s = Number(state.finance.funds[item.id] || 0);
+      const t = state.finance.fundTargets[item.id] !== undefined ? Number(state.finance.fundTargets[item.id]) : item.target;
+      colSaved += s;
+      colTarget += t;
+    });
+    const colPct = colTarget > 0 ? Math.min(100, (colSaved / colTarget) * 100) : 0;
+
+    const rowsHtml = list
+      .map((item) => {
+        const saved = Number(state.finance.funds[item.id] || 0);
+        const target = state.finance.fundTargets[item.id] !== undefined ? Number(state.finance.fundTargets[item.id]) : item.target;
+        const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
+        const color = getColorByPercent(pct);
+        const isClosed = saved >= target && target > 0;
+        return `
+          <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span style="font-size:0.82rem; font-weight:600; ${isClosed ? "text-decoration:line-through; color:var(--text-dim);" : ""}">${item.label}</span>
+              <div style="display:flex; gap:4px; flex-shrink:0;">
+                <button class="btn-done" data-close-fund="${item.id}" data-target="${target}" style="padding:3px 7px; font-size:0.7rem;">
+                  ${isClosed ? "✓ Оплачено" : "Закрыть"}
+                </button>
+                <button class="btn-ghost" data-del-fund="${item.id}" style="padding:3px 6px; font-size:0.7rem; color:#ff4d79; border-color:rgba(255,77,121,0.3);">✕</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.76rem;">
+              <div style="display:flex; align-items:center; gap:4px;">
+                <span style="color:var(--text-dim)">Внесено:</span>
+                <input type="number" class="fin-input" data-fund-saved="${item.id}" value="${saved}" style="width:78px; padding:3px 5px; font-size:0.78rem;" />
+              </div>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <span style="color:var(--text-dim)">Цена:</span>
+                <input type="number" class="fin-input" data-fund-target="${item.id}" value="${target}" style="width:78px; padding:3px 5px; font-size:0.78rem;" />
+                <span style="color:var(--text-dim)">₽</span>
+              </div>
+              <span style="font-weight:700; color:${color}; min-width:36px; text-align:right;">${pct.toFixed(0)}%</span>
+            </div>
+            <div class="progress-bar-bg" style="height:6px; margin-top:4px;">
+              <div class="progress-bar-fill" style="width:${pct}%; background:${color};"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
       <div class="fin-card glass">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          <h3 style="margin:0; color:${state.savedFlipped ? "var(--neon-gold)" : "var(--neon-cyan)"};">
-            ${state.savedFlipped ? `💸 Потраченные вложения: ${spentSavedTotal.toLocaleString()} ₽` : `🏦 Отложенные: ${savedTotal.toLocaleString()} ₽`}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <h3 style="margin:0; color:${accentColor};">${title}</h3>
+          <button class="btn-ghost" data-add-fund="${region}" style="padding:4px 10px; font-size:0.75rem; border-color:${accentColor}; color:${accentColor};">${addBtnLabel}</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; padding:6px 10px; margin-bottom:10px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);">
+          <span>Внесено: <b style="color:var(--neon-green)">${colSaved.toLocaleString()} ₽</b></span>
+          <span>Итого нужно: <b style="color:${accentColor}">${colTarget.toLocaleString()} ₽</b> (${colPct.toFixed(1)}%)</span>
+        </div>
+        <div style="max-height: 290px; overflow-y: auto; padding-right: 6px;">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="fin-card glass" style="grid-column: 1 / -1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px;">
+      <span style="font-size:0.85rem; font-weight:700; color:var(--neon-cyan);">📅 ВЫБОР МЕСЯЦА УЧЕТА:</span>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">${monthsTabsHtml}</div>
+    </div>
+
+    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; color:var(--neon-gold);">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-row="income" style="padding:4px 10px; font-size:0.75rem;">+ Пополнение</button>
+        </div>
+        <div style="${scrollBoxStyle}">${buildListRows(mData.income, "income")}</div>
+      </div>
+
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; color:var(--neon-pink);">🏛️ Расходы основные: ${mainTotal.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-row="mainExpenses" style="padding:4px 10px; font-size:0.75rem;">+ Основная</button>
+        </div>
+        <div style="${scrollBoxStyle}">${buildListRows(mData.mainExpenses, "mainExpenses")}</div>
+      </div>
+
+      <div class="fin-card glass">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; color:var(--neon-cyan);">🧾 Расходы вторичные: ${secTotal.toLocaleString()} ₽</h3>
+          <button class="btn-ghost" data-add-row="secExpenses" style="padding:4px 10px; font-size:0.75rem;">+ Вторичная</button>
+        </div>
+        <div style="${scrollBoxStyle}">${buildListRows(mData.secExpenses, "secExpenses")}</div>
+      </div>
+    </div>
+
+    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:16px;">
+      <div class="fin-card glass" style="border-color: ${savingsFlipped ? "rgba(255, 77, 148, 0.45)" : "rgba(0, 240, 255, 0.4)"};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <h3 style="margin:0; color:${savingsFlipped ? "var(--neon-pink)" : "var(--neon-cyan)"};">
+            ${savingsFlipped ? `💸 Потраченные вложения: ${spentSavingsTotal.toLocaleString()} ₽` : `🏦 Отложенные: ${savedTotal.toLocaleString()} ₽`}
           </h3>
           <div style="display:flex; gap:6px;">
-            <button class="btn-ghost" data-add-m="${state.savedFlipped ? "spentSavings" : "savedDeposits"}" style="padding:4px 9px; font-size:0.75rem;">
-              ${state.savedFlipped ? "+ Трата вложений" : "+ Отложить"}
+            <button class="btn-ghost" data-add-row="${savingsFlipped ? "spentSavings" : "savedItems"}" style="padding:4px 9px; font-size:0.75rem;">
+              ${savingsFlipped ? "+ Трата вложений" : "+ Отложить"}
             </button>
-            <button class="btn-neon" id="flip-saved-btn" style="padding:4px 9px; font-size:0.75rem;">
-              ${state.savedFlipped ? "⇄ К отложенным" : "⇄ Потраченные вложения"}
+            <button class="btn-neon" id="flip-savings-btn" style="padding:4px 10px; font-size:0.75rem;">
+              ${savingsFlipped ? "⇄ К отложенным" : "⇄ Потраченные вложения"}
             </button>
           </div>
         </div>
         <div style="${scrollBoxStyle}">
-          ${state.savedFlipped ? renderMonthRows(md.spentSavings, "spentSavings") : renderMonthRows(md.savedDeposits, "savedDeposits")}
+          ${savingsFlipped ? buildListRows(mData.spentSavings, "spentSavings") : buildListRows(mData.savedItems, "savedItems")}
         </div>
-        <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:var(--text-dim); margin-top:8px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
+        <div style="margin-top:8px; font-size:0.78rem; color:var(--text-dim); display:flex; justify-content:space-between;">
           <span>Отложено за месяц: <b style="color:var(--neon-cyan)">${savedTotal.toLocaleString()} ₽</b></span>
-          <span>Потрачено вложений: <b style="color:var(--neon-gold)">${spentSavedTotal.toLocaleString()} ₽</b></span>
+          <span>Потрачено вложений: <b style="color:var(--neon-pink)">${spentSavingsTotal.toLocaleString()} ₽</b></span>
         </div>
       </div>
 
-      <div class="fin-card glass" style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="fin-card glass" style="border-color: rgba(0, 255, 157, 0.35); display:flex; flex-direction:column; justify-content:space-between;">
         <div>
-          <div style="font-size:0.74rem; color:var(--text-dim); letter-spacing:0.8px;">СВОДНЫЙ ОСТАТОК ЗА ${curMonthObj.label.toUpperCase()}</div>
+          <div style="font-size:0.75rem; color:var(--text-dim); letter-spacing:1px; text-transform:uppercase;">СВОДНЫЙ ОСТАТОК ЗА ${monthObj.label}</div>
           <div style="font-size:0.8rem; color:var(--text-dim); margin:4px 0 8px;">
-            Поступления: <b style="color:#fff">${incTotal.toLocaleString()} ₽</b> − Расходы: <b style="color:#fff">${(primTotal + secTotal).toLocaleString()} ₽</b> − Отложено: <b style="color:#fff">${savedTotal.toLocaleString()} ₽</b> − Фонды: <b style="color:#fff">${fundsPaidTotal.toLocaleString()} ₽</b>
+            Поступления: <b style="color:#fff">${incTotal.toLocaleString()} ₽</b> − Расходы: <b style="color:#fff">${(mainTotal + secTotal).toLocaleString()} ₽</b> − Отложено: <b style="color:#fff">${savedTotal.toLocaleString()} ₽</b> − Фонды: <b style="color:#fff">${totalFundsSpent.toLocaleString()} ₽</b>
           </div>
           <div style="font-size:0.75rem; color:var(--text-dim);">СВОБОДНЫЙ ОСТАТОК НА РУКАХ</div>
-          <div style="font-size:1.85rem; font-weight:800; color:${monthFree >= 0 ? "var(--neon-green)" : "var(--neon-red)"}; margin-top:2px;">
+          <div style="font-size:1.85rem; font-weight:800; color:${monthFree >= 0 ? "var(--neon-green)" : "var(--neon-red)"};">
             ${monthFree.toLocaleString()} ₽
           </div>
         </div>
         <div style="margin-top:12px;">
-          <button class="btn-neon" id="toggle-all-time-btn" style="width:100%;">
-            ${state.showAllTime ? "▲ Скрыть итоги за всё время" : "📊 Показать доходы и расходы за всё время"}
+          <button class="btn-neon" id="toggle-alltime-btn" style="width:100%;">
+            ${showAllTimeSummary ? "▲ Скрыть итоги за всё время" : "📊 Показать доходы и расходы за всё время"}
           </button>
           ${
-            state.showAllTime
-              ? `<div style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(0,0,0,0.32); border:1px solid rgba(0,240,255,0.25); font-size:0.82rem; display:grid; gap:4px;">
+            showAllTimeSummary
+              ? `<div style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.1); font-size:0.8rem; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
                   <div>Всего поступлений: <b style="color:var(--neon-gold)">${allInc.toLocaleString()} ₽</b></div>
-                  <div>Всего расходов (осн. + втор.): <b style="color:var(--neon-pink)">${(allPrim + allSec).toLocaleString()} ₽</b></div>
-                  <div>Чистые отложенные (минус потраченное): <b style="color:var(--neon-cyan)">${(allSaved - allSpentSaved).toLocaleString()} ₽</b></div>
-                  <div>Оплачено в целевые фонды (РК + США): <b style="color:#fff">${fundsPaidTotal.toLocaleString()} ₽</b></div>
-                  <div style="padding-top:4px; border-top:1px solid rgba(255,255,255,0.1);">Общий свободный остаток: <b style="color:${allTimeFree >= 0 ? "var(--neon-green)" : "var(--neon-red)"}">${allTimeFree.toLocaleString()} ₽</b></div>
+                  <div>Всего расходов: <b style="color:var(--neon-pink)">${(allMain + allSec).toLocaleString()} ₽</b></div>
+                  <div>Отложено (чистыми): <b style="color:var(--neon-cyan)">${(allSaved - allSpentSav).toLocaleString()} ₽</b></div>
+                  <div>Оплачено по фондам: <b style="color:#fff">${totalFundsSpent.toLocaleString()} ₽</b></div>
+                  <div style="grid-column:1 / -1; border-top:1px solid rgba(255,255,255,0.1); padding-top:4px;">Общий остаток: <b style="color:${allTimeFree >= 0 ? "var(--neon-green)" : "var(--neon-red)"}">${allTimeFree.toLocaleString()} ₽</b></div>
                 </div>`
               : ""
           }
@@ -661,175 +705,134 @@ function renderFinance() {
       </div>
     </div>
 
-    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">
-      <div class="fin-card glass">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h3 style="margin:0; color:var(--neon-cyan);">🇰🇿 Целевые фонды: Казахстан (${kzPaidTotal.toLocaleString()} ₽)</h3>
-          <button class="btn-ghost" data-add-fund="kzFunds" style="padding:4px 9px; font-size:0.75rem;">+ Статья РК</button>
-        </div>
-        <div style="max-height: 290px; overflow-y: auto; padding-right: 4px;">
-          ${renderFundRows(state.finance.kzFunds, "kzFunds")}
-        </div>
-      </div>
-
-      <div class="fin-card glass">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h3 style="margin:0; color:var(--neon-pink);">🇺🇸 Целевые фонды: США (${usPaidTotal.toLocaleString()} ₽)</h3>
-          <button class="btn-ghost" data-add-fund="usFunds" style="padding:4px 9px; font-size:0.75rem;">+ Статья США</button>
-        </div>
-        <div style="max-height: 290px; overflow-y: auto; padding-right: 4px;">
-          ${renderFundRows(state.finance.usFunds, "usFunds")}
-        </div>
-      </div>
+    <div style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:16px;">
+      ${renderFundColumn("kz", "🇰🇿 Целевые фонды: Казахстан", "+ Статья РК", "var(--neon-cyan)")}
+      ${renderFundColumn("us", "🇺🇸 Целевые фонды: США (Горизонт)", "+ Статья США", "var(--neon-pink)")}
     </div>
   `;
 
-  bindFinanceEvents();
-}
-
-function bindFinanceEvents() {
-  const curMonthId = state.finance.selectedMonth;
-  const md = state.finance.months[curMonthId];
-
-  document.querySelectorAll("[data-select-month]").forEach((btn) => {
+  document.querySelectorAll("[data-month-select]").forEach((btn) => {
     btn.onclick = () => {
-      state.finance.selectedMonth = btn.getAttribute("data-select-month");
-      playBeep(520, 0.07);
+      state.finance.activeMonth = btn.getAttribute("data-month-select");
+      playBeep(480, 0.06);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.querySelectorAll("[data-add-m]").forEach((btn) => {
+  document.querySelectorAll("[data-add-row]").forEach((btn) => {
     btn.onclick = () => {
-      const listKey = btn.getAttribute("data-add-m");
-      md[listKey].push({ id: `${listKey}_${Date.now()}`, label: "Новая запись", val: 0 });
-      playBeep(580, 0.09);
+      const key = btn.getAttribute("data-add-row");
+      const label = prompt("Название пункта:");
+      if (!label || !label.trim()) return;
+      const val = Number(prompt("Сумма в рублях:", "0")) || 0;
+      mData[key].push({ id: "c_" + Date.now(), label: label.trim(), val });
+      playBeep(560, 0.09);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.querySelectorAll("[data-m-list]").forEach((inp) => {
+  document.querySelectorAll("[data-del-row]").forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.getAttribute("data-del-row");
+      const idx = Number(btn.getAttribute("data-idx"));
+      mData[key].splice(idx, 1);
+      playBeep(360, 0.07);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll(".fin-label-inp").forEach((inp) => {
     inp.onchange = (e) => {
-      const listKey = inp.getAttribute("data-m-list");
-      const idx = Number(inp.getAttribute("data-m-idx"));
-      if (md[listKey][idx]) {
-        md[listKey][idx].label = e.target.value;
-        scheduleSave();
-      }
+      const key = inp.getAttribute("data-list-key");
+      const idx = Number(inp.getAttribute("data-idx"));
+      mData[key][idx].label = e.target.value;
+      scheduleSave();
     };
   });
 
-  document.querySelectorAll("[data-m-val]").forEach((inp) => {
+  document.querySelectorAll("[data-list-val]").forEach((inp) => {
     inp.onchange = (e) => {
-      const listKey = inp.getAttribute("data-m-val");
-      const idx = Number(inp.getAttribute("data-m-idx"));
-      if (md[listKey][idx]) {
-        md[listKey][idx].val = Number(e.target.value) || 0;
-        playBeep(500, 0.07);
-        scheduleSave();
-        renderFinance();
-      }
-    };
-  });
-
-  document.querySelectorAll("[data-m-del]").forEach((btn) => {
-    btn.onclick = () => {
-      const listKey = btn.getAttribute("data-m-del");
-      const idx = Number(btn.getAttribute("data-m-idx"));
-      md[listKey].splice(idx, 1);
-      playBeep(360, 0.09);
+      const key = inp.getAttribute("data-list-val");
+      const idx = Number(inp.getAttribute("data-idx"));
+      mData[key][idx].val = Number(e.target.value) || 0;
+      playBeep(500, 0.07);
       scheduleSave();
       renderFinance();
     };
   });
 
-  const flipBtn = document.getElementById("flip-saved-btn");
+  const flipBtn = document.getElementById("flip-savings-btn");
   if (flipBtn) {
     flipBtn.onclick = () => {
-      state.savedFlipped = !state.savedFlipped;
+      savingsFlipped = !savingsFlipped;
       playBeep(540, 0.08);
-      scheduleSave();
       renderFinance();
     };
   }
 
-  const allTimeBtn = document.getElementById("toggle-all-time-btn");
+  const allTimeBtn = document.getElementById("toggle-alltime-btn");
   if (allTimeBtn) {
     allTimeBtn.onclick = () => {
-      state.showAllTime = !state.showAllTime;
-      playBeep(500, 0.07);
+      showAllTimeSummary = !showAllTimeSummary;
+      playBeep(520, 0.08);
       renderFinance();
     };
   }
 
   document.querySelectorAll("[data-add-fund]").forEach((btn) => {
     btn.onclick = () => {
-      const fundKey = btn.getAttribute("data-add-fund");
-      state.finance[fundKey].push({ id: `${fundKey}_${Date.now()}`, label: "Новая статья расходов", target: 10000, saved: 0 });
-      playBeep(580, 0.09);
+      const reg = btn.getAttribute("data-add-fund");
+      const label = prompt("Название целевой статьи:");
+      if (!label || !label.trim()) return;
+      const target = Number(prompt("Необходимая сумма (цена) в рублях:", "10000")) || 10000;
+      if (!state.finance.customFunds[reg]) state.finance.customFunds[reg] = [];
+      state.finance.customFunds[reg].push({ id: reg + "_c_" + Date.now(), label: label.trim(), target });
+      playBeep(580, 0.1);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.querySelectorAll("[data-f-label]").forEach((inp) => {
-    inp.onchange = (e) => {
-      const fundKey = inp.getAttribute("data-f-label");
-      const idx = Number(inp.getAttribute("data-f-idx"));
-      if (state.finance[fundKey][idx]) {
-        state.finance[fundKey][idx].label = e.target.value;
-        scheduleSave();
-      }
-    };
-  });
-
-  document.querySelectorAll("[data-f-saved]").forEach((inp) => {
-    inp.onchange = (e) => {
-      const fundKey = inp.getAttribute("data-f-saved");
-      const idx = Number(inp.getAttribute("data-f-idx"));
-      if (state.finance[fundKey][idx]) {
-        state.finance[fundKey][idx].saved = Number(e.target.value) || 0;
-        playBeep(520, 0.08);
-        scheduleSave();
-        renderFinance();
-      }
-    };
-  });
-
-  document.querySelectorAll("[data-f-target]").forEach((inp) => {
-    inp.onchange = (e) => {
-      const fundKey = inp.getAttribute("data-f-target");
-      const idx = Number(inp.getAttribute("data-f-idx"));
-      if (state.finance[fundKey][idx]) {
-        state.finance[fundKey][idx].target = Math.max(1, Number(e.target.value) || 1);
-        scheduleSave();
-        renderFinance();
-      }
-    };
-  });
-
-  document.querySelectorAll("[data-f-close]").forEach((btn) => {
+  document.querySelectorAll("[data-del-fund]").forEach((btn) => {
     btn.onclick = () => {
-      const fundKey = btn.getAttribute("data-f-close");
-      const idx = Number(btn.getAttribute("data-f-idx"));
-      const item = state.finance[fundKey][idx];
-      if (item) {
-        item.saved = item.saved >= item.target ? 0 : item.target;
-        playBeep(680, 0.16);
-        scheduleSave();
-        renderFinance();
-      }
+      const id = btn.getAttribute("data-del-fund");
+      state.finance.deletedFunds[id] = true;
+      delete state.finance.funds[id];
+      playBeep(360, 0.07);
+      scheduleSave();
+      renderFinance();
     };
   });
 
-  document.querySelectorAll("[data-f-del]").forEach((btn) => {
+  document.querySelectorAll("[data-close-fund]").forEach((btn) => {
     btn.onclick = () => {
-      const fundKey = btn.getAttribute("data-f-del");
-      const idx = Number(btn.getAttribute("data-f-idx"));
-      state.finance[fundKey].splice(idx, 1);
-      playBeep(360, 0.09);
+      const id = btn.getAttribute("data-close-fund");
+      const target = Number(btn.getAttribute("data-target")) || 0;
+      const cur = Number(state.finance.funds[id] || 0);
+      state.finance.funds[id] = cur >= target ? 0 : target;
+      playBeep(cur >= target ? 380 : 680, 0.14);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll("[data-fund-saved]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const id = inp.getAttribute("data-fund-saved");
+      state.finance.funds[id] = Number(e.target.value) || 0;
+      playBeep(520, 0.07);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.querySelectorAll("[data-fund-target]").forEach((inp) => {
+    inp.onchange = (e) => {
+      const id = inp.getAttribute("data-fund-target");
+      state.finance.fundTargets[id] = Number(e.target.value) || 0;
       scheduleSave();
       renderFinance();
     };
@@ -838,7 +841,6 @@ function bindFinanceEvents() {
 
 function renderRhythm() {
   const container = document.getElementById("rhythm-container");
-  if (!container) return;
   container.innerHTML = APP_DATA.rhythm
     .map(
       (r) => `
@@ -856,7 +858,6 @@ function renderRhythm() {
 
 function initCanvas() {
   const canvas = document.getElementById("bg-canvas");
-  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   let w, h;
   const petals = [];
@@ -998,34 +999,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   const soundBtn = document.getElementById("sound-toggle");
-  if (soundBtn) {
+  soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
+  soundBtn.onclick = () => {
+    state.sound = !state.sound;
     soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
-    soundBtn.onclick = () => {
-      state.sound = !state.sound;
-      soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
-      if (state.sound) playBeep(600, 0.12);
-      scheduleSave();
-    };
-  }
+    if (state.sound) playBeep(600, 0.1);
+    scheduleSave();
+  };
 
-  const exportBtn = document.getElementById("export-ai-btn");
-  if (exportBtn) {
-    exportBtn.onclick = async () => {
-      const metrics = calcMetrics();
-      const exportObj = {
-        overallPercent: Number(metrics.totalPct.toFixed(2)),
-        completedTasks: `${metrics.completedTasks}/${metrics.totalTasks}`,
-        modulePercents: metrics.modulePercents,
-        activeFallbacks: state.activeFallbacks,
-        progress: state.progress,
-        finance: state.finance
-      };
-      await navigator.clipboard.writeText(JSON.stringify(exportObj));
-      const toast = document.getElementById("toast");
-      if (toast) {
-        toast.classList.add("show");
-        setTimeout(() => toast.classList.remove("show"), 2500);
-      }
+  document.getElementById("export-ai-btn").onclick = async () => {
+    const metrics = calcMetrics();
+    const exportObj = {
+      overallPercent: Number(metrics.totalPct.toFixed(2)),
+      completedTasks: `${metrics.completedTasks}/${metrics.totalTasks}`,
+      modulePercents: metrics.modulePercents,
+      activeFallbacks: state.activeFallbacks,
+      progress: state.progress,
+      finance: state.finance
     };
-  }
+    await navigator.clipboard.writeText(JSON.stringify(exportObj));
+    const toast = document.getElementById("toast");
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 2500);
+  };
 });
