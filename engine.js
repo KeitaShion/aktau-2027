@@ -3,10 +3,12 @@ let state = {
   activeFallbacks: {},
   finance: {
     income: {},
-    expenses: {},
+    expensesMain: {},
+    expensesSec: {},
     funds: {},
     customIncome: [],
-    customExpenses: []
+    customExpensesMain: [],
+    customExpensesSec: []
   },
   sound: true,
   collapsed: {}
@@ -25,27 +27,36 @@ function initSupabase() {
   }
 }
 
-function playBeep(freq = 580, duration = 0.14) {
+function playBeep(freq = 580, duration = 0.22) {
   if (!state.sound) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "triangle";
+
+    osc1.type = "triangle";
     osc2.type = "sine";
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.4, ctx.currentTime + duration);
-    osc2.frequency.setValueAtTime(freq * 0.5, ctx.currentTime);
-    gain.gain.setValueAtTime(0.22, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-    osc.connect(gain);
+
+    osc1.frequency.setValueAtTime(freq, now);
+    osc1.frequency.exponentialRampToValueAtTime(freq * 1.498, now + duration);
+
+    osc2.frequency.setValueAtTime(freq * 0.5, now);
+    osc2.frequency.exponentialRampToValueAtTime(freq * 0.749, now + duration);
+
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc1.connect(gain);
     osc2.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-    osc2.start();
-    osc.stop(ctx.currentTime + duration);
-    osc2.stop(ctx.currentTime + duration);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + duration);
+    osc2.stop(now + duration);
   } catch (e) {}
 }
 
@@ -64,15 +75,25 @@ function getStageLabel(pct) {
   return "ПОЛНАЯ ГОТОВНОСТЬ К ВЫЛЕТУ";
 }
 
+function normalizeFinanceState() {
+  if (!state.finance) state.finance = {};
+  if (!state.finance.income) state.finance.income = {};
+  if (!state.finance.expensesMain) state.finance.expensesMain = {};
+  if (!state.finance.expensesSec) state.finance.expensesSec = {};
+  if (!state.finance.funds) state.finance.funds = {};
+  if (!Array.isArray(state.finance.customIncome)) state.finance.customIncome = [];
+  if (!Array.isArray(state.finance.customExpensesMain)) state.finance.customExpensesMain = [];
+  if (!Array.isArray(state.finance.customExpensesSec)) state.finance.customExpensesSec = [];
+}
+
 async function loadState() {
   const localRaw = localStorage.getItem("aktau_tracker_v1");
   if (localRaw) {
     try {
-      const parsed = JSON.parse(localRaw);
-      state = Object.assign(state, parsed);
-      state.finance = Object.assign({ income: {}, expenses: {}, funds: {}, customIncome: [], customExpenses: [] }, parsed.finance || {});
+      state = Object.assign(state, JSON.parse(localRaw));
     } catch (e) {}
   }
+  normalizeFinanceState();
 
   const badge = document.getElementById("sync-status");
   if (supabaseClient) {
@@ -85,7 +106,7 @@ async function loadState() {
 
       if (!error && data && data.payload) {
         state = Object.assign(state, data.payload);
-        state.finance = Object.assign({ income: {}, expenses: {}, funds: {}, customIncome: [], customExpenses: [] }, data.payload.finance || {});
+        normalizeFinanceState();
         localStorage.setItem("aktau_tracker_v1", JSON.stringify(state));
         badge.textContent = "● CLOUD SYNC OK";
         badge.classList.remove("offline");
@@ -201,9 +222,9 @@ function setTaskValue(taskId, rawVal) {
   const prev = Number(state.progress[taskId] || 0);
   state.progress[taskId] = val;
   if (val === 100 && prev < 100) {
-    playBeep(660, 0.18);
+    playBeep(660, 0.25);
   } else if (val > prev) {
-    playBeep(440, 0.08);
+    playBeep(440, 0.12);
   }
   scheduleSave();
   renderModulesOnly();
@@ -369,7 +390,7 @@ function bindRoadmapEvents() {
     chk.onchange = (e) => {
       const id = chk.getAttribute("data-fb-toggle");
       state.activeFallbacks[id] = e.target.checked;
-      playBeep(520, 0.1);
+      playBeep(520, 0.14);
       scheduleSave();
       renderModulesOnly();
       updateHeroUI(calcMetrics());
@@ -378,10 +399,12 @@ function bindRoadmapEvents() {
 }
 
 function renderFinance() {
+  normalizeFinanceState();
   const container = document.getElementById("finance-container");
+
+  // 1. Поступления
   let incTotal = 0;
   let incHtml = "";
-
   APP_DATA.finance.income.forEach((item) => {
     const val = state.finance.income[item.id] !== undefined ? Number(state.finance.income[item.id]) : 0;
     incTotal += val;
@@ -392,49 +415,85 @@ function renderFinance() {
       </div>
     `;
   });
-
-  (state.finance.customIncome || []).forEach((item, idx) => {
+  state.finance.customIncome.forEach((item, idx) => {
     const val = Number(item.val) || 0;
     incTotal += val;
     incHtml += `
       <div class="fin-row">
         <span>${item.label}</span>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <input type="number" class="fin-input" data-custom-type="customIncome" data-custom-idx="${idx}" value="${val}" />
-          <button class="btn-ghost" style="padding:4px 8px; color:#ff2a55;" data-del-type="customIncome" data-del-idx="${idx}">✕</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="number" class="fin-input" data-custom-list="customIncome" data-custom-idx="${idx}" value="${val}" />
+          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customIncome" data-del-idx="${idx}">✕</button>
         </div>
       </div>
     `;
   });
 
-  let expTotal = 0;
-  let expHtml = "";
-
-  APP_DATA.finance.expenses.forEach((item) => {
-    const val = state.finance.expenses[item.id] !== undefined ? Number(state.finance.expenses[item.id]) : 0;
-    expTotal += val;
-    expHtml += `
+  // 2. Основные расходы (Ипотека родителей + Долг по квартире и ЖКУ)
+  const mainPresets = [
+    { id: "exp_1", label: "Ипотека родителей", limit: 25000 },
+    { id: "exp_4", label: "Квартирный долг (твой 4 400 ₽ + ЖКУ)", limit: 15000 }
+  ];
+  let expMainTotal = 0;
+  let expMainHtml = "";
+  mainPresets.forEach((item) => {
+    const val = state.finance.expensesMain[item.id] !== undefined ? Number(state.finance.expensesMain[item.id]) : 0;
+    expMainTotal += val;
+    expMainHtml += `
       <div class="fin-row">
         <span>${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
-        <input type="number" class="fin-input" data-fin-type="expenses" data-fin-id="${item.id}" value="${val}" />
+        <input type="number" class="fin-input" data-fin-type="expensesMain" data-fin-id="${item.id}" value="${val}" />
       </div>
     `;
   });
-
-  (state.finance.customExpenses || []).forEach((item, idx) => {
+  state.finance.customExpensesMain.forEach((item, idx) => {
     const val = Number(item.val) || 0;
-    expTotal += val;
-    expHtml += `
+    expMainTotal += val;
+    expMainHtml += `
       <div class="fin-row">
         <span>${item.label}</span>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <input type="number" class="fin-input" data-custom-type="customExpenses" data-custom-idx="${idx}" value="${val}" />
-          <button class="btn-ghost" style="padding:4px 8px; color:#ff2a55;" data-del-type="customExpenses" data-del-idx="${idx}">✕</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="number" class="fin-input" data-custom-list="customExpensesMain" data-custom-idx="${idx}" value="${val}" />
+          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customExpensesMain" data-del-idx="${idx}">✕</button>
         </div>
       </div>
     `;
   });
 
+  // 3. Вторичные расходы (Подписки, теплые вещи, быт, мелкие траты)
+  const secPresets = [
+    { id: "exp_2", label: "Интернет и подписки", limit: 3300 },
+    { id: "exp_3", label: "Теплые вещи и обувь (разово)", limit: 12500 },
+    { id: "exp_5", label: "Еда, проезд, быт", limit: 12000 },
+    { id: "exp_6", label: "Мелкие траты (чай, сладкое, такси)", limit: 4000 }
+  ];
+  let expSecTotal = 0;
+  let expSecHtml = "";
+  secPresets.forEach((item) => {
+    const val = state.finance.expensesSec[item.id] !== undefined ? Number(state.finance.expensesSec[item.id]) : 0;
+    expSecTotal += val;
+    expSecHtml += `
+      <div class="fin-row">
+        <span>${item.label} <small style="color:var(--text-dim)">(ориентир ${item.limit.toLocaleString()} ₽)</small></span>
+        <input type="number" class="fin-input" data-fin-type="expensesSec" data-fin-id="${item.id}" value="${val}" />
+      </div>
+    `;
+  });
+  state.finance.customExpensesSec.forEach((item, idx) => {
+    const val = Number(item.val) || 0;
+    expSecTotal += val;
+    expSecHtml += `
+      <div class="fin-row">
+        <span>${item.label}</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <input type="number" class="fin-input" data-custom-list="customExpensesSec" data-custom-idx="${idx}" value="${val}" />
+          <button class="btn-ghost" style="padding:4px 7px; font-size:0.75rem; color:var(--neon-red)" data-del-list="customExpensesSec" data-del-idx="${idx}">✕</button>
+        </div>
+      </div>
+    `;
+  });
+
+  // 4. Целевые фонды
   let fundsTotal = 0;
   let fundsHtml = "";
   APP_DATA.finance.funds.forEach((item) => {
@@ -459,30 +518,51 @@ function renderFinance() {
     `;
   });
 
-  const freeBalance = incTotal - expTotal - fundsTotal;
+  const totalSpent = expMainTotal + expSecTotal;
+  const freeBalance = incTotal - totalSpent - fundsTotal;
   const balColor = freeBalance >= 0 ? "var(--neon-green)" : "var(--neon-red)";
+  const balBorder = freeBalance >= 0 ? "rgba(0, 255, 157, 0.45)" : "rgba(255, 42, 85, 0.55)";
 
   container.innerHTML = `
     <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-        <h3 style="margin:0;">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" id="add-income-btn" style="font-size:0.78rem; padding:5px 10px;">+ Поступление</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--neon-green);">💰 Поступления: ${incTotal.toLocaleString()} ₽</h3>
+        <button class="btn-ghost" id="add-inc-btn" style="padding:5px 10px; font-size:0.78rem;">+ Пополнение</button>
       </div>
       ${incHtml}
     </div>
+
     <div class="fin-card glass">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-        <h3 style="margin:0;">🧾 Траты: ${expTotal.toLocaleString()} ₽</h3>
-        <button class="btn-ghost" id="add-expense-btn" style="font-size:0.78rem; padding:5px 10px;">+ Трата</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--neon-red);">🏛️ Расходы основные: ${expMainTotal.toLocaleString()} ₽</h3>
+        <button class="btn-ghost" id="add-exp-main-btn" style="padding:5px 10px; font-size:0.78rem;">+ Основная</button>
       </div>
-      ${expHtml}
-      <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.1); display:flex; flex-direction:column; gap:4px;">
-        <div style="font-size:0.82rem; color:var(--text-dim);">Отложено в целевые фонды: <b>${fundsTotal.toLocaleString()} ₽</b></div>
-        <div style="font-size:1rem; font-weight:800; color:${balColor};">
-          Свободный остаток на руках: ${freeBalance.toLocaleString()} ₽
+      ${expMainHtml}
+    </div>
+
+    <div class="fin-card glass">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--neon-gold);">🧾 Расходы вторичные: ${expSecTotal.toLocaleString()} ₽</h3>
+        <button class="btn-ghost" id="add-exp-sec-btn" style="padding:5px 10px; font-size:0.78rem;">+ Вторичная</button>
+      </div>
+      ${expSecHtml}
+    </div>
+
+    <div class="fin-card glass" style="grid-column: 1 / -1; border: 1.5px solid ${balBorder}; background: linear-gradient(135deg, rgba(15, 13, 28, 0.9), rgba(0, 240, 255, 0.08)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
+      <div>
+        <div style="font-size: 0.78rem; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase;">Сводный баланс на карте</div>
+        <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
+          Поступления: <b style="color:#fff">${incTotal.toLocaleString()} ₽</b> − Основные: <b style="color:#fff">${expMainTotal.toLocaleString()} ₽</b> − Вторичные: <b style="color:#fff">${expSecTotal.toLocaleString()} ₽</b> − Фонды: <b style="color:#fff">${fundsTotal.toLocaleString()} ₽</b>
+        </div>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 0.75rem; color: var(--text-dim);">СВОБОДНЫЙ ОСТАТОК</div>
+        <div style="font-size: 1.9rem; font-weight: 800; color: ${balColor}; text-shadow: 0 0 14px rgba(0, 255, 157, 0.35);">
+          ${freeBalance.toLocaleString()} ₽
         </div>
       </div>
     </div>
+
     <div class="fin-card glass" style="grid-column: 1 / -1;">
       <h3>🎯 Целевые фонды переезда (Казахстан → США)</h3>
       ${fundsHtml}
@@ -494,51 +574,60 @@ function renderFinance() {
       const type = inp.getAttribute("data-fin-type");
       const id = inp.getAttribute("data-fin-id");
       state.finance[type][id] = Number(e.target.value) || 0;
-      playBeep(520, 0.08);
+      playBeep(500, 0.1);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.querySelectorAll(".fin-input[data-custom-type]").forEach((inp) => {
+  document.querySelectorAll(".fin-input[data-custom-list]").forEach((inp) => {
     inp.onchange = (e) => {
-      const type = inp.getAttribute("data-custom-type");
+      const list = inp.getAttribute("data-custom-list");
       const idx = Number(inp.getAttribute("data-custom-idx"));
-      if (state.finance[type] && state.finance[type][idx]) {
-        state.finance[type][idx].val = Number(e.target.value) || 0;
-        playBeep(520, 0.08);
-        scheduleSave();
-        renderFinance();
-      }
-    };
-  });
-
-  document.querySelectorAll("[data-del-type]").forEach((btn) => {
-    btn.onclick = () => {
-      const type = btn.getAttribute("data-del-type");
-      const idx = Number(btn.getAttribute("data-del-idx"));
-      state.finance[type].splice(idx, 1);
+      state.finance[list][idx].val = Number(e.target.value) || 0;
+      playBeep(500, 0.1);
       scheduleSave();
       renderFinance();
     };
   });
 
-  document.getElementById("add-income-btn").onclick = () => {
-    const label = prompt("Название поступления (например: Подработка / Аванс):");
-    if (!label) return;
-    const val = Number(prompt("Сумма в рублях:", "0")) || 0;
-    state.finance.customIncome.push({ label, val });
-    playBeep(600, 0.1);
+  document.querySelectorAll("[data-del-list]").forEach((btn) => {
+    btn.onclick = () => {
+      const list = btn.getAttribute("data-del-list");
+      const idx = Number(btn.getAttribute("data-del-idx"));
+      state.finance[list].splice(idx, 1);
+      playBeep(360, 0.1);
+      scheduleSave();
+      renderFinance();
+    };
+  });
+
+  document.getElementById("add-inc-btn").onclick = () => {
+    const label = prompt("Название пополнения (например: Подработка / Перевод):");
+    if (!label || !label.trim()) return;
+    const val = Number(prompt("Сумма пополнения в рублях:", "0")) || 0;
+    state.finance.customIncome.push({ label: label.trim(), val });
+    playBeep(620, 0.14);
     scheduleSave();
     renderFinance();
   };
 
-  document.getElementById("add-expense-btn").onclick = () => {
-    const label = prompt("Название траты (например: Лекарства / Проезд):");
-    if (!label) return;
-    const val = Number(prompt("Сумма в рублях:", "0")) || 0;
-    state.finance.customExpenses.push({ label, val });
-    playBeep(460, 0.1);
+  document.getElementById("add-exp-main-btn").onclick = () => {
+    const label = prompt("Название основного расхода (например: Кредит / Налог / Квартира):");
+    if (!label || !label.trim()) return;
+    const val = Number(prompt("Сумма расхода в рублях:", "0")) || 0;
+    state.finance.customExpensesMain.push({ label: label.trim(), val });
+    playBeep(440, 0.14);
+    scheduleSave();
+    renderFinance();
+  };
+
+  document.getElementById("add-exp-sec-btn").onclick = () => {
+    const label = prompt("Название вторичного расхода (например: Аптека / Такси / Игра):");
+    if (!label || !label.trim()) return;
+    const val = Number(prompt("Сумма расхода в рублях:", "0")) || 0;
+    state.finance.customExpensesSec.push({ label: label.trim(), val });
+    playBeep(440, 0.14);
     scheduleSave();
     renderFinance();
   };
@@ -608,11 +697,11 @@ function initCanvas() {
     ctx.stroke();
 
     if (depth <= 3 && pct > 15) {
-      const bloomChance = Math.min(1, (pct - 15) / 75);
-      if (((Math.abs(x2 + y2)) % 10) / 10 < bloomChance) {
+      const bloomChance = (pct - 15) / 85;
+      if (((x2 + y2) % 10) / 10 < bloomChance) {
         ctx.beginPath();
-        ctx.arc(x2, y2, 3 + bloomChance * 4, 0, Math.PI * 2);
-        ctx.fillStyle = pct > 70 ? "rgba(255, 77, 148, 0.85)" : "rgba(255, 140, 180, 0.5)";
+        ctx.arc(x2, y2, 3 + bloomChance * 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = pct > 70 ? "rgba(255, 77, 148, 0.78)" : "rgba(255, 140, 180, 0.45)";
         ctx.fill();
       }
     }
@@ -708,7 +797,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   soundBtn.onclick = () => {
     state.sound = !state.sound;
     soundBtn.textContent = state.sound ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
-    if (state.sound) playBeep(600, 0.12);
+    if (state.sound) playBeep(600, 0.18);
     scheduleSave();
   };
 
