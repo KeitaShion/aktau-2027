@@ -1,189 +1,185 @@
-(function () {
+(function() {
   const DEFAULT_LESSONS = [
-    { id: "en_1", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 1. Алфавит, звуки и правила чтения слогов", task: "Чтение: разбери открытый и закрытый слог, прочитай вслух 40 базовых слов без подглядывания в русскую транскрипцию.", done: false },
-    { id: "en_2", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 2. Местоимения и глагол to be (Кто я и откуда)", task: "Грамматика + Письмо: составь и напиши 10 простых предложений о себе, своем возрасте, профессии моториста и городе.", done: false },
-    { id: "en_3", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 3. Строгий порядок слов и построение вопросов", task: "Грамматика: отработай схему Кто + Действие + Где/Когда. Напиши 10 вопросов, которые задают в поездке и на собеседовании.", done: false },
-    { id: "en_4", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 4. 300 опорных глаголов действия и бытовых слов", task: "Словарь + Чтение: выучи самые частые глаголы (work, go, take, check, fix, open, close) и прочитай с ними короткий текст.", done: false },
-    { id: "en_5", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 5. Настоящее простое время (Present Simple)", task: "Грамматика + Письмо: опиши свой обычный рабочий день и распорядок вахты в 8–10 предложениях.", done: false },
-    { id: "en_6", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 6. Прошедшее простое время (Past Simple)", task: "Письмо + Речь: напиши короткий рассказ о своих 3 навигациях в Обской губе и Карском море, используя прошедшее время.", done: false },
-    { id: "en_7", stage: "Ступень 1 · База и Чтение (A1)", title: "Урок 7. Будущее время (Future Simple и going to)", task: "Речь: сформулируй 10 предложений о своих планах на переезд в Актау, учебу в Yessenov University и работу на флоте.", done: false },
-    { id: "en_8", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 8. Модальные глаголы (can, must, have to, should)", task: "Чтение + Грамматика: разбери разницу между обязанностью и запретом (must / must not) на примерах техники безопасности.", done: false },
-    { id: "en_9", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 9. Числительные, время, даты, давление и температура", task: "Слух + Чтение: научись быстро называть и понимать на слух время вахты, даты документов, бары, градусы и обороты (RPM).", done: false },
-    { id: "en_10", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 10. Повседневный диалог: аэропорт, банк, жилье в Актау", task: "Разговор: отработай вслух 4 типовых диалога — прохождение границы, открытие счета, покупка сим-карты и аренда квартиры.", done: false },
-    { id: "en_11", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 11. Практика письма: анкета моряка и базовое CV", task: "Письмо: заполни шаблон морской анкеты (Application Form) и напиши краткое резюме на английском без переводчика.", done: false },
-    { id: "en_12", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 12. Аудирование: живая речь с английскими субтитрами", task: "Слух: посмотри 3–4 технических или бытовых ролика по 10 минут с английскими субтитрами, выписывая незнакомые фразы.", done: false },
-    { id: "en_13", stage: "Ступень 2 · Разговорный быт, Слух и Письмо (A2)", title: "Урок 13. Уверенный рассказ о себе (Self-Introduction на 2 мин)", task: "Речь: запиши на диктофон свой 2-минутный рассказ о себе, образовании и опыте работы с дизелями, проверь произношение.", done: false },
-    { id: "en_14", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 14. Устройство главного судового дизеля (Main Engine)", task: "Словарь + Чтение: выучи английские названия узлов (Pistons, Cylinder Liner, Valves, Turbocharger, Fuel Injector).", done: false },
-    { id: "en_15", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 15. Судовые системы, насосы и сепараторы", task: "Чтение: разбери термины Bilge, Ballast, Cooling Water, Lub Oil, Purifier, Boiler и прочитай схему системы.", done: false },
-    { id: "en_16", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 16. Инструменты, ремонт и техобслуживание (Maintenance)", task: "Словарь: выучи названия ключей, датчиков (Gauges), фильтров, прокладок и глаголы ремонта (dismantle, clean, replace).", done: false },
-    { id: "en_17", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 17. Чтение технических инструкций и аварийных табличек", task: "Чтение: возьми реальный мануал судового дизеля или насоса на английском и переведи 2 страницы пошаговой инструкции.", done: false },
-    { id: "en_18", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 18. Стандартные морские фразы ИМО (IMO SMCP)", task: "Речь + Слух: выучи команды телеграфа, доклады вахтенного моториста и фразы при тревогах (Fire, Flooding, Blackout).", done: false },
-    { id: "en_19", stage: "Ступень 3 · Технический и Читательский морской язык (SMCP)", title: "Урок 19. Письмо: ведение машинного журнала (Engine Logbook)", task: "Письмо: напиши 5 образцов записей в вахтенный журнал о смене фильтров, проверке уровня масла и передаче вахты.", done: false },
-    { id: "en_20", stage: "Ступень 4 · Аттестация (Международный флот и США)", title: "Урок 20. Понимание устных приказов стармеха (Chief Engineer)", task: "Слух: потренируй восприятие быстрых технических команд с разными акцентами (филиппинский, индийский, европейский).", done: false },
-    { id: "en_21", stage: "Ступень 4 · Аттестация (Международный флот и США)", title: "Урок 21. Собеседование в иностранный крюинг", task: "Речь: отработай ответы на 15 частых вопросов крюинг-менеджера о запуске дизеля, неисправностях и действиях при аварии.", done: false },
-    { id: "en_22", stage: "Ступень 4 · Аттестация (Международный флот и США)", title: "Урок 22. Пробный тест Marlins English Test (цель 75%+)", task: "Аттестация: пройди полный тренировочный тест Marlins (аудирование, грамматика, цифры, чтение) на результат от 75%.", done: false },
-    { id: "en_23", stage: "Ступень 4 · Аттестация (Международный флот и США)", title: "Урок 23. Финальный зачет: 5-минутное интервью и правила USCG", task: "Финал: прочитай базовый чек-лист проверки машинного отделения Береговой охраной США (USCG) и проведи 5-минутный самозачет.", done: false }
+    { id: "en_1", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 1. Алфавит, звуки и правила чтения слогов", hours: 3, desc: "Чтение: разбери открытый и закрытый слог, прочитай вслух 40 базовых слов без подглядывания в русскую транскрипцию." },
+    { id: "en_2", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 2. Местоимения и глагол to be", hours: 4, desc: "Грамматика: составь 15 простых предложений о себе, своем возрасте, городе и профессии (I am a motorman, We are on watch)." },
+    { id: "en_3", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 3. Порядок слов и построение вопросов", hours: 5, desc: "Синтаксис: отработай схему Кто + Действие + Где/Когда и научись задавать вопросы (Where is..., Do you have..., How much...)." },
+    { id: "en_4", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 4. 300 опорных глаголов и бытовых слов", hours: 10, desc: "Словарь: выучи самые частые действия (go, take, check, open, start, stop, repair, need) и базовые существительные." },
+    { id: "en_5", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 5. Настоящее простое время (Present Simple)", hours: 6, desc: "Грамматика: опиши свой обычный рабочий день, смену на складе и распорядок вахты на судне." },
+    { id: "en_6", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 6. Прошедшее простое время (Past Simple)", hours: 7, desc: "Грамматика: выучи 40 неправильных глаголов и напиши короткий рассказ о своих 3 навигациях в Обской губе и Карском море." },
+    { id: "en_7", stage: "Ступень 1 • База и Чтение (A1)", title: "Урок 7. Будущее время (Future Simple и going to)", hours: 5, desc: "Грамматика: сформулируй свои цели на 2027 год — переезд в Актау, учебу в Yessenov University и выход в море." },
+    { id: "en_8", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 8. Модальные глаголы (can, must, have to, should)", hours: 6, desc: "Практика: разбери разницу между «можно», «обязан по уставу» и «следует сделать» — основа всех инструкций на судне." },
+    { id: "en_9", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 9. Цифры, время, давление, температура и координаты", hours: 5, desc: "Аудирование: научись быстро воспринимать на слух двузначные и трехзначные числа, часы, бары, градусы и даты." },
+    { id: "en_10", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 10. Разговорные диалоги: аэропорт, граница, банк, жилье", hours: 10, desc: "Разговор: отработай реальные фразы для прохождения паспортного контроля, открытия счета и аренды квартиры." },
+    { id: "en_11", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 11. Письмо (Writing): анкета моряка и деловое письмо", hours: 7, desc: "Письмо: заполни образец Application Form на английском и напиши короткое сопроводительное письмо в крюинг." },
+    { id: "en_12", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 12. Аудирование (Listening): живая речь с субтитрами", hours: 15, desc: "Слух: посмотри 15 часов видео или сериалов с английскими субтитрами, привыкая к скорости и интонации носителей." },
+    { id: "en_13", stage: "Ступень 2 • Разговор, Слух и Письмо (A2)", title: "Урок 13. Уверенный рассказ о себе (Self-Introduction)", hours: 6, desc: "Речь: запиши на диктофон и доведи до автоматизма 2-минутный рассказ о своем опыте моториста и механика." },
+    { id: "en_14", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 14. Устройство судового дизеля на английском", hours: 12, desc: "Тех-словарь: Main Engine, Piston, Cylinder Liner, Fuel Injector, Turbocharger, Crankshaft, Bearings — 60 ключевых терминов." },
+    { id: "en_15", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 15. Судовые системы и вспомогательные механизмы", hours: 12, desc: "Тех-словарь: Centrifugal/Gear Pumps, Purifier, Boiler, Bilge & Ballast System, Cooling Water, Air Compressor." },
+    { id: "en_16", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 16. Инструменты и ремонт в машинном отделении", hours: 8, desc: "Тех-словарь: Wrenches, Spanners, Torque, Feeler Gauge, Overhaul, Dismantle, Assemble, Leak, Vibration." },
+    { id: "en_17", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 17. Чтение мануалов, чек-листов и аварийных табличек", hours: 10, desc: "Чтение: разбери реальный чек-лист приема вахты (Engine Room Watchkeeping) и предупреждающие знаки безопасности." },
+    { id: "en_18", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 18. Стандартные морские фразы ИМО (IMO SMCP)", hours: 10, desc: "Связь: отработай команды между мостиком и МО, доклады о запуске двигателя и действия при тревогах (Fire, Flooding, Blackout)." },
+    { id: "en_19", stage: "Ступень 3 • Морской технический язык (SMCP)", title: "Урок 19. Ведение машинного журнала (Engine Room Logbook)", hours: 6, desc: "Письмо: научись записывать параметры работы ГД/ДГ и короткие рапорты о замене фильтров и устранении утечек." },
+    { id: "en_20", stage: "Ступень 4 • Аттестация (Международный флот и США)", title: "Урок 20. Понимание команд старшего механика с акцентами", hours: 12, desc: "Аудирование: тренировка восприятия английского с филиппинским, индийским и европейским акцентами." },
+    { id: "en_21", stage: "Ступень 4 • Аттестация (Международный флот и США)", title: "Урок 21. Собеседование в иностранный крюинг по дизелям", hours: 10, desc: "Интервью: отработай ответы на 25 типовых вопросов суперинтенданта по эксплуатации СЭУ и действиям при аварии." },
+    { id: "en_22", stage: "Ступень 4 • Аттестация (Международный флот и США)", title: "Урок 22. Пробный Marlins English Test (цель 75%+)", hours: 15, desc: "Аттестация: пройди тренировочный тест Marlins (аудирование, грамматика, числа, чтение) на проходной балл 75%+." },
+    { id: "en_23", stage: "Ступень 4 • Аттестация (Международный флот и США)", title: "Урок 23. Финальный рубеж: регламенты USCG и интервью", hours: 10, desc: "Финал: свободное 5-минутное техническое интервью и понимание базовых требований Береговой охраны США (USCG) при проверке судна." }
   ];
 
+  let showAllLessons = false;
+
   function ensureEnglishState() {
-    if (!window.state) window.state = {};
+    if (typeof state === "undefined") return false;
     if (!state.english) {
       state.english = {
+        completed: {},
         minutes: 0,
-        lessons: JSON.parse(JSON.stringify(DEFAULT_LESSONS)),
-        showAll: false
+        customLessons: []
       };
     }
-    if (!Array.isArray(state.english.lessons) || state.english.lessons.length === 0) {
-      state.english.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
-    }
+    if (!state.english.completed) state.english.completed = {};
+    if (!state.english.customLessons) state.english.customLessons = [];
     if (typeof state.english.minutes !== "number") state.english.minutes = 0;
+    return true;
   }
 
-  function calcEnglishPct() {
+  function getAllLessons() {
     ensureEnglishState();
-    const list = state.english.lessons;
-    if (!list.length) return 0;
-    const doneCount = list.filter((l) => l.done).length;
-    return (doneCount / list.length) * 100;
+    return [...DEFAULT_LESSONS, ...state.english.customLessons];
+  }
+
+  function formatHours(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h} ч ${m} мин`;
   }
 
   function syncWithModule5(pct) {
-    if (!window.APP_DATA || !Array.isArray(APP_DATA.modules)) return;
-    const mod5 = APP_DATA.modules.find((m) => m.id === "m5");
-    if (!mod5) return;
-    const allTasks = [];
-    mod5.subgroups.forEach((sg) => sg.tasks.forEach((t) => allTasks.push(t)));
-    if (!allTasks.length) return;
-    const targetDone = Math.round((pct / 100) * allTasks.length);
-    allTasks.forEach((t, idx) => {
-      if (idx < targetDone) {
-        state.progress[t.id] = 100;
-      }
+    if (typeof state === "undefined" || !state.progress) return;
+    const m5Tasks = ["t5_1","t5_2","t5_3","t5_4","t5_5","t5_6","t5_7","t5_8","t5_9","t5_10","t5_11","t5_12","t5_13","t5_14"];
+    const totalVal = (pct / 100) * m5Tasks.length;
+    m5Tasks.forEach((tid, idx) => {
+      if (totalVal >= idx + 1) state.progress[tid] = 100;
+      else if (totalVal > idx) state.progress[tid] = Math.round((totalVal - idx) * 100);
+      else state.progress[tid] = 0;
     });
-    if (typeof renderModulesOnly === "function") renderModulesOnly();
-    if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
+    if (typeof renderModulesOnly === "function" && typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
+      renderModulesOnly();
       updateHeroUI(calcMetrics());
     }
   }
 
   function injectTabButtonAndPane() {
     const nav = document.querySelector(".nav-tabs");
-    if (!nav || document.getElementById("en-tab-btn")) return;
+    if (!nav || document.querySelector('[data-tab="english"]')) return;
 
-    const btn = document.createElement("button");
-    btn.id = "en-tab-btn";
-    btn.className = "tab-btn";
-    btn.setAttribute("data-tab", "english");
-    btn.textContent = "🇬🇧 Английский";
+    const finBtn = nav.querySelector('[data-tab="finance"]');
+    const enBtn = document.createElement("button");
+    enBtn.className = "tab-btn";
+    enBtn.setAttribute("data-tab", "english");
+    enBtn.textContent = "🇬🇧 Английский";
 
-    const secondBtn = nav.children[1];
-    if (secondBtn) {
-      nav.insertBefore(btn, secondBtn);
+    if (finBtn) {
+      nav.insertBefore(enBtn, finBtn);
     } else {
-      nav.appendChild(btn);
+      nav.appendChild(enBtn);
     }
 
-    let pane = document.getElementById("tab-english");
-    if (!pane) {
-      pane = document.createElement("section");
-      pane.id = "tab-english";
-      pane.className = "tab-content";
-      const firstPane = document.getElementById("tab-roadmap");
-      if (firstPane && firstPane.parentNode) {
-        firstPane.parentNode.insertBefore(pane, firstPane.nextSibling);
-      } else {
-        document.querySelector(".app-shell").appendChild(pane);
-      }
+    const finPane = document.getElementById("tab-finance");
+    const enPane = document.createElement("section");
+    enPane.id = "tab-english";
+    enPane.className = "tab-content";
+    enPane.innerHTML = `<div id="english-container"></div>`;
+
+    if (finPane && finPane.parentNode) {
+      finPane.parentNode.insertBefore(enPane, finPane);
     }
 
-    document.querySelectorAll(".tab-btn").forEach((b) => {
-      b.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
-        document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
-        b.classList.add("active");
-        const target = document.getElementById("tab-" + b.getAttribute("data-tab"));
-        if (target) target.classList.add("active");
-        if (b.getAttribute("data-tab") === "english") renderEnglishTab();
-      };
-    });
+    enBtn.onclick = () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+      enBtn.classList.add("active");
+      enPane.classList.add("active");
+      renderEnglishTab();
+    };
   }
 
   function renderEnglishTab() {
-    ensureEnglishState();
-    const pane = document.getElementById("tab-english");
-    if (!pane) return;
+    if (!ensureEnglishState()) return;
+    const container = document.getElementById("english-container");
+    if (!container) return;
 
-    const lessons = state.english.lessons;
-    const total = lessons.length;
-    const doneCount = lessons.filter((l) => l.done).length;
-    const pct = calcEnglishPct();
+    const lessons = getAllLessons();
+    const totalCount = lessons.length;
+    let doneCount = 0;
+    let totalPlannedHours = 0;
+    let donePlannedHours = 0;
+    let currentLesson = null;
+    let currentIndex = 0;
+
+    lessons.forEach((l, idx) => {
+      const hrs = Number(l.hours) || 5;
+      totalPlannedHours += hrs;
+      if (state.english.completed[l.id]) {
+        doneCount++;
+        donePlannedHours += hrs;
+      } else if (!currentLesson) {
+        currentLesson = l;
+        currentIndex = idx;
+      }
+    });
+
+    const pct = totalCount > 0 ? (doneCount / totalCount) * 100 : 0;
     const color = typeof getColorByPercent === "function" ? getColorByPercent(pct) : "#00f0ff";
-    const circ = 314.16;
+    const circ = 263.9;
     const offset = circ - (pct / 100) * circ;
 
-    const hours = Math.floor(state.english.minutes / 60);
-    const mins = state.english.minutes % 60;
-
-    const currentIdx = lessons.findIndex((l) => !l.done);
-    const currentLesson = currentIdx >= 0 ? lessons[currentIdx] : null;
-
-    let focusHtml = "";
-    if (currentLesson) {
-      focusHtml = `
-        <div style="font-size:0.75rem; color:var(--neon-cyan); font-weight:700; letter-spacing:0.6px; margin-bottom:4px;">
-          ТЕКУЩИЙ УРОК (${currentIdx + 1} ИЗ ${total}) • ${currentLesson.stage}
+    const focusHtml = currentLesson
+      ? `
+        <div style="font-size:0.75rem; color:var(--neon-pink); font-weight:700; letter-spacing:0.8px; margin-bottom:4px;">
+          ТЕКУЩИЙ УРОК (${currentIndex + 1} ИЗ ${totalCount}) • ${currentLesson.stage} • ⏱ ~${currentLesson.hours || 5} ч
         </div>
-        <div style="font-size:1.15rem; font-weight:800; color:#fff; margin-bottom:8px;">
-          ${currentLesson.title}
-        </div>
-        <div style="font-size:0.9rem; color:var(--text-main); line-height:1.45; background:rgba(0,0,0,0.28); padding:12px; border-radius:10px; border-left:3px solid var(--neon-pink); margin-bottom:14px;">
-          ${currentLesson.task}
-        </div>
+        <h2 style="font-size:1.25rem; margin-bottom:8px; color:#fff;">${currentLesson.title}</h2>
+        <p style="font-size:0.92rem; color:var(--text-main); line-height:1.45; margin-bottom:14px; background:rgba(0,0,0,0.28); padding:12px; border-radius:10px; border-left:3px solid var(--neon-cyan);">
+          ${currentLesson.desc}
+        </p>
         <div style="display:flex; flex-wrap:wrap; gap:10px;">
           <button id="en-complete-current" class="btn-neon">✓ Тема изучена — открыть следующую</button>
           <button id="en-edit-current" class="btn-ghost">✏️ Изменить задание</button>
         </div>
+      `
+      : `
+        <div style="font-size:0.8rem; color:var(--neon-green); font-weight:700; margin-bottom:4px;">ВСЕ ТЕМЫ ПРОЙДЕНЫ НА 100%</div>
+        <h2 style="font-size:1.25rem; margin-bottom:8px;">Ты полностью готов к работе на международном флоте и тесту Marlins!</h2>
+        <p style="font-size:0.9rem; color:var(--text-dim);">Можешь добавлять новые продвинутые темы ниже или повторять пройденный материал.</p>
       `;
-    } else {
-      focusHtml = `
-        <div style="font-size:1.15rem; font-weight:800; color:var(--neon-green); margin-bottom:6px;">
-          🎉 Все ${total} тем программы пройдены!
-        </div>
-        <div style="font-size:0.88rem; color:var(--text-dim);">
-          Ты готов к собеседованию в крюинг и сдаче Marlins English Test. Можешь добавить новые темы для углубления.
-        </div>
-      `;
-    }
 
     let listHtml = "";
-    if (state.english.showAll) {
+    if (showAllLessons) {
       listHtml = `
-        <div class="fin-card glass" style="margin-top:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <h3 style="margin:0;">📜 Полный учебный план (${doneCount} / ${total})</h3>
-            <button id="en-add-topic" class="btn-neon" style="padding:6px 12px; font-size:0.8rem;">+ Добавить свою тему</button>
+        <div class="fin-card glass" style="margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h3 style="margin:0;">📚 Полная программа обучения (${doneCount} / ${totalCount} тем • ~${donePlannedHours} / ${totalPlannedHours} ч)</h3>
+            <button id="en-add-custom" class="btn-neon" style="padding:6px 12px; font-size:0.8rem;">+ Добавить свою тему</button>
           </div>
-          <div style="max-height:420px; overflow-y:auto; padding-right:4px;">
+          <div style="display:flex; flex-direction:column; gap:8px;">
             ${lessons
-              .map((l, i) => {
-                const isCur = i === currentIdx;
-                const statusBadge = l.done
-                  ? `<span style="color:var(--neon-green); font-weight:700; font-size:0.75rem;">✓ ПРОЙДЕНО</span>`
-                  : isCur
-                  ? `<span style="color:var(--neon-pink); font-weight:700; font-size:0.75rem;">▶ СЕЙЧАС</span>`
-                  : `<span style="color:var(--text-dim); font-size:0.75rem;">В ОЧЕРЕДИ</span>`;
+              .map((l, idx) => {
+                const isDone = !!state.english.completed[l.id];
+                const isCurrent = currentLesson && currentLesson.id === l.id;
+                const isCustom = l.id.startsWith("en_cust_");
                 return `
-                  <div class="task-row ${l.done ? "done" : ""}" style="${isCur ? "background:rgba(255,77,148,0.08); border-radius:8px; padding:8px;" : ""}">
-                    <div class="task-info">
-                      <div style="font-size:0.7rem; color:var(--neon-cyan);">${l.stage}</div>
-                      <div class="task-name">${l.title}</div>
-                      <div style="font-size:0.78rem; color:var(--text-dim); margin-top:2px;">${l.task}</div>
+                  <div style="padding:10px 12px; border-radius:10px; background:${isCurrent ? "rgba(0,240,255,0.1)" : "rgba(255,255,255,0.03)"}; border:1px solid ${isCurrent ? "rgba(0,240,255,0.45)" : "rgba(255,255,255,0.07)"}; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:230px;">
+                      <div style="font-size:0.72rem; color:${isCurrent ? "var(--neon-cyan)" : "var(--text-dim)"}; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span>${isCurrent ? "▶ ТЕКУЩАЯ ТЕМА • " : ""}${l.stage}</span>
+                        <span style="background:rgba(255,184,0,0.14); color:var(--neon-gold); border:1px solid rgba(255,184,0,0.35); padding:1px 7px; border-radius:99px; font-weight:700;">⏱ ~${l.hours || 5} ч</span>
+                      </div>
+                      <div style="font-weight:700; font-size:0.92rem; margin-top:2px; ${isDone ? "text-decoration:line-through; color:var(--text-dim);" : ""}">${l.title}</div>
+                      <div style="font-size:0.8rem; color:var(--text-dim); margin-top:3px;">${l.desc}</div>
                     </div>
-                    <div class="task-controls">
-                      ${statusBadge}
-                      <button class="btn-done" data-en-toggle="${l.id}">${l.done ? "↺" : "✓"}</button>
-                      <button class="btn-ghost" style="padding:4px 8px; font-size:0.75rem; color:#ff6b8b;" data-en-del="${l.id}">✕</button>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <button class="btn-done" data-en-toggle="${l.id}">${isDone ? "✓ Пройдено" : "Отметить"}</button>
+                      ${isCustom ? `<button class="btn-ghost" data-en-del="${l.id}" style="padding:5px 8px; color:#ff4d6d;">✕</button>` : ""}
                     </div>
                   </div>
                 `;
@@ -194,36 +190,38 @@
       `;
     }
 
-    pane.innerHTML = `
-      <div class="hero-panel glass" style="margin-bottom:14px;">
-        <div class="main-ring-wrap" style="width:130px; height:130px;">
-          <svg class="ring-svg" viewBox="0 0 120 120">
-            <circle class="ring-bg" cx="60" cy="60" r="50" style="stroke-width:10;" />
-            <circle class="ring-fg" cx="60" cy="60" r="50" style="stroke-width:10; stroke:${color}; stroke-dasharray:${circ}; stroke-dashoffset:${offset}; filter:drop-shadow(0 0 8px ${color});" />
+    container.innerHTML = `
+      <div class="fin-card glass" style="display:flex; flex-wrap:wrap; align-items:center; gap:20px; margin-bottom:16px;">
+        <div style="position:relative; width:110px; height:110px; flex-shrink:0; margin:0 auto;">
+          <svg style="width:100%; height:100%; transform:rotate(-90deg);" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"></circle>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="${circ}" stroke-dashoffset="${offset}" style="transition:all 0.4s ease; filter:drop-shadow(0 0 8px ${color});"></circle>
           </svg>
-          <div class="ring-center">
-            <div class="ring-value" style="font-size:1.4rem; color:${color};">${pct.toFixed(0)}%</div>
-            <div class="ring-label">АНГЛИЙСКИЙ</div>
+          <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+            <span style="font-size:1.3rem; font-weight:800; color:${color};">${Math.round(pct)}%</span>
+            <span style="font-size:0.62rem; color:var(--text-dim);">АНГЛИЙСКИЙ</span>
           </div>
         </div>
-        <div style="flex:1; min-width:250px;">
+
+        <div style="flex:1; min-width:260px;">
           ${focusHtml}
         </div>
       </div>
 
-      <div class="fin-card glass" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+      <div class="fin-card glass" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
         <div>
-          <div style="font-size:0.75rem; color:var(--text-dim); letter-spacing:0.6px;">⏱ СЧЕТЧИК ПРАКТИКИ АНГЛИЙСКОГО</div>
-          <div style="font-size:1.25rem; font-weight:800; color:var(--neon-cyan); margin-top:2px;">
-            ${hours} ч ${mins} мин <span style="font-size:0.8rem; color:var(--text-dim); font-weight:400;">(пройдено ${doneCount} из ${total} тем)</span>
+          <div style="font-size:0.75rem; color:var(--text-dim); letter-spacing:0.8px;">⏱ СЧЕТЧИК ПРАКТИКИ АНГЛИЙСКОГО</div>
+          <div style="font-size:1.35rem; font-weight:800; color:var(--neon-cyan); margin-top:2px;">
+            ${formatHours(state.english.minutes)} <span style="font-size:0.85rem; color:var(--text-dim); font-weight:500;">(пройдено ${doneCount} из ${totalCount} тем • план ${totalPlannedHours} ч)</span>
           </div>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button class="btn-ghost" data-en-min="15">+15 мин</button>
-          <button class="btn-ghost" data-en-min="30">+30 мин</button>
-          <button class="btn-ghost" data-en-min="60">+1 час</button>
-          <button class="btn-ghost" data-en-min="-15" style="color:#ff8fa3;">-15м</button>
-          <button id="en-toggle-list" class="btn-neon">${state.english.showAll ? "▲ Свернуть список тем" : "📜 Весь список тем (" + total + ")"}</button>
+          <button class="btn-ghost" data-add-min="15">+15 мин</button>
+          <button class="btn-ghost" data-add-min="30">+30 мин</button>
+          <button class="btn-ghost" data-add-min="60">+1 час</button>
+          <button class="btn-ghost" data-add-min="-15" style="color:var(--text-dim);">-15м</button>
+          <button id="en-toggle-list" class="btn-neon">${showAllLessons ? "▲ Свернуть список тем" : "📜 Весь список тем (" + totalCount + ")"}</button>
         </div>
       </div>
 
@@ -233,9 +231,9 @@
     const completeBtn = document.getElementById("en-complete-current");
     if (completeBtn && currentLesson) {
       completeBtn.onclick = () => {
-        currentLesson.done = true;
+        state.english.completed[currentLesson.id] = true;
         if (typeof playBeep === "function") playBeep(680, 0.16);
-        syncWithModule5(calcEnglishPct());
+        syncWithModule5(((doneCount + 1) / totalCount) * 100);
         if (typeof scheduleSave === "function") scheduleSave();
         renderEnglishTab();
       };
@@ -243,76 +241,73 @@
 
     const editBtn = document.getElementById("en-edit-current");
     if (editBtn && currentLesson) {
-      editBtn.onclick = () => openEnglishModal(currentLesson);
+      editBtn.onclick = () => openLessonModal(currentLesson);
     }
 
     const toggleListBtn = document.getElementById("en-toggle-list");
     if (toggleListBtn) {
       toggleListBtn.onclick = () => {
-        state.english.showAll = !state.english.showAll;
-        if (typeof scheduleSave === "function") scheduleSave();
+        showAllLessons = !showAllLessons;
         renderEnglishTab();
       };
     }
 
-    const addTopicBtn = document.getElementById("en-add-topic");
-    if (addTopicBtn) {
-      addTopicBtn.onclick = () => openEnglishModal(null);
+    const addCustomBtn = document.getElementById("en-add-custom");
+    if (addCustomBtn) {
+      addCustomBtn.onclick = () => openLessonModal(null);
     }
 
-    document.querySelectorAll("[data-en-min]").forEach((b) => {
-      b.onclick = () => {
-        const delta = Number(b.getAttribute("data-en-min"));
+    container.querySelectorAll("[data-add-min]").forEach((btn) => {
+      btn.onclick = () => {
+        const delta = Number(btn.getAttribute("data-add-min")) || 0;
         state.english.minutes = Math.max(0, state.english.minutes + delta);
-        if (typeof playBeep === "function") playBeep(520, 0.07);
+        if (delta > 0 && typeof playBeep === "function") playBeep(520, 0.08);
         if (typeof scheduleSave === "function") scheduleSave();
         renderEnglishTab();
       };
     });
 
-    document.querySelectorAll("[data-en-toggle]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.getAttribute("data-en-toggle");
-        const item = state.english.lessons.find((x) => x.id === id);
-        if (item) {
-          item.done = !item.done;
-          if (typeof playBeep === "function") playBeep(item.done ? 660 : 400, 0.12);
-          syncWithModule5(calcEnglishPct());
-          if (typeof scheduleSave === "function") scheduleSave();
-          renderEnglishTab();
-        }
+    container.querySelectorAll("[data-en-toggle]").forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.getAttribute("data-en-toggle");
+        state.english.completed[id] = !state.english.completed[id];
+        if (typeof playBeep === "function") playBeep(600, 0.1);
+        const newDone = getAllLessons().filter((x) => state.english.completed[x.id]).length;
+        syncWithModule5((newDone / totalCount) * 100);
+        if (typeof scheduleSave === "function") scheduleSave();
+        renderEnglishTab();
       };
     });
 
-    document.querySelectorAll("[data-en-del]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.getAttribute("data-en-del");
-        state.english.lessons = state.english.lessons.filter((x) => x.id !== id);
-        syncWithModule5(calcEnglishPct());
+    container.querySelectorAll("[data-en-del]").forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.getAttribute("data-en-del");
+        state.english.customLessons = state.english.customLessons.filter((x) => x.id !== id);
+        delete state.english.completed[id];
         if (typeof scheduleSave === "function") scheduleSave();
         renderEnglishTab();
       };
     });
   }
 
-  function openEnglishModal(lessonObj) {
-    let modal = document.getElementById("en-modal");
+  function openLessonModal(existingLesson) {
+    let modal = document.getElementById("en-custom-modal");
     if (!modal) {
       modal = document.createElement("div");
-      modal.id = "en-modal";
-      modal.style.cssText = "position:fixed;inset:0;background:rgba(5,4,12,0.82);backdrop-filter:blur(6px);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;";
+      modal.id = "en-custom-modal";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(5,4,12,0.84);backdrop-filter:blur(8px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;";
       document.body.appendChild(modal);
     }
-    const isEdit = !!lessonObj;
     modal.innerHTML = `
-      <div class="glass" style="max-width:440px;width:100%;padding:20px;border:1px solid var(--neon-pink);">
-        <h3 style="color:var(--neon-cyan);margin-bottom:12px;">${isEdit ? "✏️ Редактировать урок" : "➕ Новая тема по английскому"}</h3>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <input id="en-m-stage" class="fin-input" style="width:100%;text-align:left;" placeholder="Ступень (например: Ступень 2 · Разговор)" value="${isEdit ? lessonObj.stage : "Дополнительная практика"}" />
-          <input id="en-m-title" class="fin-input" style="width:100%;text-align:left;" placeholder="Название урока" value="${isEdit ? lessonObj.title : ""}" />
-          <textarea id="en-m-task" class="fin-input" style="width:100%;text-align:left;min-height:80px;resize:vertical;" placeholder="Что именно нужно сделать (чтение, письмо, слова)">${isEdit ? lessonObj.task : ""}</textarea>
-        </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <div style="background:#121024;border:1px solid #00f0ff;border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 0 28px rgba(0,240,255,0.28);">
+        <h3 style="margin-bottom:12px;color:#00f0ff;">${existingLesson ? "Изменить задание урока" : "Добавить новую тему"}</h3>
+        <input id="en-m-title" type="text" placeholder="Название темы" value="${existingLesson ? existingLesson.title : ""}"
+          style="width:100%;padding:9px;margin-bottom:10px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#fff;" />
+        <input id="en-m-hours" type="number" min="1" max="200" placeholder="Примерное время изучения (часов)" value="${existingLesson ? (existingLesson.hours || 5) : 5}"
+          style="width:100%;padding:9px;margin-bottom:10px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#fff;" />
+        <textarea id="en-m-desc" rows="3" placeholder="Что нужно сделать (чтение, письмо, грамматика...)"
+          style="width:100%;padding:9px;margin-bottom:14px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);color:#fff;">${existingLesson ? existingLesson.desc : ""}</textarea>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="en-m-cancel" class="btn-ghost">Отмена</button>
           <button id="en-m-save" class="btn-neon">Сохранить</button>
         </div>
@@ -321,21 +316,21 @@
     modal.style.display = "flex";
     document.getElementById("en-m-cancel").onclick = () => (modal.style.display = "none");
     document.getElementById("en-m-save").onclick = () => {
-      const stage = document.getElementById("en-m-stage").value.trim() || "Практика";
-      const title = document.getElementById("en-m-title").value.trim();
-      const task = document.getElementById("en-m-task").value.trim() || "Отработать тему на практике.";
-      if (!title) return;
-      if (isEdit) {
-        lessonObj.stage = stage;
-        lessonObj.title = title;
-        lessonObj.task = task;
+      const t = document.getElementById("en-m-title").value.trim();
+      const h = Math.max(1, Number(document.getElementById("en-m-hours").value) || 5);
+      const d = document.getElementById("en-m-desc").value.trim();
+      if (!t) return;
+      if (existingLesson) {
+        existingLesson.title = t;
+        existingLesson.hours = h;
+        existingLesson.desc = d || existingLesson.desc;
       } else {
-        state.english.lessons.push({
-          id: "en_custom_" + Date.now(),
-          stage,
-          title,
-          task,
-          done: false
+        state.english.customLessons.push({
+          id: "en_cust_" + Date.now(),
+          stage: "Своя тема • Индивидуальный план",
+          title: t,
+          hours: h,
+          desc: d || "Практическая отработка темы"
         });
       }
       if (typeof scheduleSave === "function") scheduleSave();
@@ -344,10 +339,11 @@
     };
   }
 
-  window.addEventListener("load", () => {
-    setTimeout(() => {
-      injectTabButtonAndPane();
-      renderEnglishTab();
-    }, 350);
-  });
+  function bootEnglish() {
+    injectTabButtonAndPane();
+    renderEnglishTab();
+  }
+
+  window.addEventListener("load", () => setTimeout(bootEnglish, 500));
+  setTimeout(bootEnglish, 1500);
 })();
