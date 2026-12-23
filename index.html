@@ -14,9 +14,9 @@
   <div class="app-shell">
     <header class="top-bar glass">
       <div class="brand">
-        <span class="badge-live" id="sync-status">● CONNECTING...</span>
+        <span class="badge-live" id="sync-status">CONNECTING...</span>
         <h1>AKTAU <span class="accent-pink">//</span> 2027</h1>
-        <p class="subtitle">Маршрут: Тюмень → Yessenov University → Флот Каспия → США</p>
+        <p class="subtitle">Тюмень → Актау (Yessenov University) → Флот Каспия → США</p>
       </div>
       <div class="top-actions">
         <button id="sound-toggle" class="btn-ghost" title="Звук">🔊 Звук: ВКЛ</button>
@@ -42,7 +42,7 @@
           <span class="stat-val" id="evolution-stage">Руины и спящая сакура</span>
         </div>
         <div class="stat-card">
-          <span class="stat-title">ВЫПОЛНЕНО ШАГОВ</span>
+          <span class="stat-title">ЗАКРЫТО ШАГОВ</span>
           <span class="stat-val" id="tasks-counter">0 / 80</span>
         </div>
         <div class="stat-card">
@@ -53,16 +53,15 @@
     </section>
 
     <nav class="nav-tabs glass">
-      <button class="tab-btn active" data-tab="roadmap">🗺 Дорожная карта (7 модулей)</button>
+      <button class="tab-btn active" data-tab="roadmap">🗺️ Дорожная карта</button>
       <button class="tab-btn" data-tab="finance">💰 Финансы и Фонды</button>
-      <button class="tab-btn" data-tab="rhythm">⏱ Режим 8 дней</button>
+      <button class="tab-btn" data-tab="rhythm">⏱️ Режим 8 дней</button>
     </nav>
 
     <main id="tab-roadmap" class="tab-content active">
       <div id="modules-container" class="modules-grid"></div>
-
       <div class="fallback-divider">
-        <h2>⚠ Аварийные протоколы (План Б / В / Г — по умолчанию выключены)</h2>
+        <h2>⚠️ Аварийные протоколы (План Б / В / Г — по умолчанию выключены)</h2>
         <p>Не влияют на главный процент, пока не включишь тумблер активации.</p>
       </div>
       <div id="fallbacks-container" class="modules-grid"></div>
@@ -77,12 +76,13 @@
     </main>
   </div>
 
-  <div id="toast" class="toast">Скопировано! Вставь код в чат с ИИ.</div>
+  <div id="toast" class="toast">Код состояния скопирован! Вставь его в чат.</div>
 
   <script src="data.js"></script>
   <script src="engine.js"></script>
   <script src="addons.js"></script>
   <script src="english.js"></script>
   <script src="visuals.js"></script>
+  <script src="fallback-mode.js"></script>
 </body>
 </html>
