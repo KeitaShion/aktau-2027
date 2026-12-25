@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AKTAU // 2027 — Cyber-Sakura</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <canvas id="bg-canvas"></canvas>
@@ -14,24 +13,24 @@
   <div class="app-shell">
     <header class="top-bar glass">
       <div class="brand">
-        <span class="badge-live" id="sync-status">CONNECTING...</span>
+        <span id="sync-status" class="badge-live offline">● CONNECTING...</span>
         <h1>AKTAU <span class="accent-pink">//</span> 2027</h1>
         <p class="subtitle">Тюмень → Актау (Yessenov University) → Флот Каспия → США</p>
       </div>
       <div class="top-actions">
-        <button id="sound-toggle" class="btn-ghost" title="Звук">🔊 Звук: ВКЛ</button>
-        <button id="export-ai-btn" class="btn-neon">📋 Код для ИИ</button>
+        <button id="sound-toggle" class="btn-ghost" type="button">🔊 Звук: ВКЛ</button>
+        <button id="export-ai-btn" class="btn-neon" type="button">📋 Код для ИИ</button>
       </div>
     </header>
 
     <section class="hero-panel glass">
       <div class="main-ring-wrap">
-        <svg class="ring-svg" viewBox="0 0 180 180">
-          <circle class="ring-bg" cx="90" cy="90" r="76" />
-          <circle class="ring-fg" id="main-ring-progress" cx="90" cy="90" r="76" />
+        <svg class="ring-svg" viewBox="0 0 170 170">
+          <circle class="ring-bg" cx="85" cy="85" r="76" />
+          <circle id="main-ring-progress" class="ring-fg" cx="85" cy="85" r="76" />
         </svg>
         <div class="ring-center">
-          <div class="ring-value" id="main-percent">0.0%</div>
+          <div id="main-percent" class="ring-value">0.0%</div>
           <div class="ring-label">ШАНС ПЕРЕЕЗДА</div>
         </div>
       </div>
@@ -39,50 +38,55 @@
       <div class="hero-stats">
         <div class="stat-card">
           <span class="stat-title">ФАЗА ЭВОЛЮЦИИ</span>
-          <span class="stat-val" id="evolution-stage">Руины и спящая сакура</span>
+          <span id="evolution-stage" class="stat-val">Руины и спящая сакура (Старт)</span>
         </div>
         <div class="stat-card">
           <span class="stat-title">ЗАКРЫТО ШАГОВ</span>
-          <span class="stat-val" id="tasks-counter">0 / 80</span>
+          <span id="tasks-counter" class="stat-val">0 / 59</span>
         </div>
         <div class="stat-card">
-          <span class="stat-title">АКТИВНЫЙ РЕЖИМ</span>
-          <span class="stat-val" id="active-fallback-label">Основной план (3/4 + 1M ₽)</span>
+          <span class="stat-title">АКТИВНЫЙ СЦЕНАРИЙ</span>
+          <span id="active-fallback-label" class="stat-val">Основной план (3/4 + 1M ₽)</span>
         </div>
       </div>
     </section>
 
     <nav class="nav-tabs glass">
-      <button class="tab-btn active" data-tab="roadmap">🗺️ Дорожная карта</button>
-      <button class="tab-btn" data-tab="finance">💰 Финансы и Фонды</button>
-      <button class="tab-btn" data-tab="rhythm">⏱️ Режим 8 дней</button>
+      <button class="tab-btn active" data-tab="roadmap" type="button">🗺️ Дорожная карта</button>
+      <button class="tab-btn" data-tab="finance" type="button">💰 Финансы и Фонды</button>
+      <button class="tab-btn" data-tab="rhythm" type="button">⏱ Режим 8 дней</button>
     </nav>
 
-    <main id="tab-roadmap" class="tab-content active">
-      <div id="modules-container" class="modules-grid"></div>
-      <div class="fallback-divider">
-        <h2>⚠️ Аварийные протоколы (План Б / В / Г — по умолчанию выключены)</h2>
-        <p>Не влияют на главный процент, пока не включишь тумблер активации.</p>
-      </div>
-      <div id="fallbacks-container" class="modules-grid"></div>
-    </main>
+    <main>
+      <section id="tab-roadmap" class="tab-content active">
+        <div id="modules-container" class="modules-grid"></div>
 
-    <main id="tab-finance" class="tab-content">
-      <div id="finance-container" class="finance-grid"></div>
-    </main>
+        <div class="fallback-divider">
+          <h2>⚠️ РЕЗЕРВНЫЕ ПРОТОКОЛЫ (План Б / В / Г — по умолчанию выключены)</h2>
+          <p>Не влияют на главный счетчик, пока не переключишь тумблер.</p>
+        </div>
+        <div id="fallbacks-container" class="modules-grid"></div>
+      </section>
 
-    <main id="tab-rhythm" class="tab-content">
-      <div id="rhythm-container" class="rhythm-grid"></div>
+      <section id="tab-finance" class="tab-content">
+        <div id="finance-container" class="finance-grid"></div>
+      </section>
+
+      <section id="tab-rhythm" class="tab-content">
+        <div id="rhythm-container" class="rhythm-grid"></div>
+      </section>
     </main>
   </div>
 
-  <div id="toast" class="toast">Код состояния скопирован! Вставь его в чат.</div>
+  <div id="toast" class="toast">✓ JSON скопирован для ИИ!</div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="data.js"></script>
   <script src="engine.js"></script>
   <script src="addons.js"></script>
   <script src="english.js"></script>
   <script src="visuals.js"></script>
   <script src="fallback-mode.js"></script>
+  <script src="friend.js"></script>
 </body>
 </html>
