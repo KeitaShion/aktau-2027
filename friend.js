@@ -109,11 +109,33 @@
     renderRuslanProtocol();
   }
 
+  function placeRuslanCard(card) {
+    const roadmap = document.getElementById("tab-roadmap");
+    const modulesContainer = document.getElementById("modules-container");
+    const nikitaWrapper = document.getElementById("nikita-master-card") || document.getElementById("nikita-plan-card");
+    const divider = roadmap ? roadmap.querySelector(".fallback-divider") : null;
+
+    if (nikitaWrapper && nikitaWrapper.parentNode) {
+      if (nikitaWrapper.nextSibling !== card) {
+        nikitaWrapper.parentNode.insertBefore(card, nikitaWrapper.nextSibling);
+      }
+      return;
+    }
+    if (modulesContainer && modulesContainer.parentNode) {
+      if (modulesContainer.nextSibling !== card) {
+        modulesContainer.parentNode.insertBefore(card, modulesContainer.nextSibling);
+      }
+      return;
+    }
+    if (divider && divider.parentNode) {
+      if (divider.previousSibling !== card) {
+        divider.parentNode.insertBefore(card, divider);
+      }
+    }
+  }
+
   function renderRuslanProtocol() {
     if (!ensureFriendState()) return;
-
-    const fallbacksContainer = document.getElementById("fallbacks-container");
-    if (!fallbacksContainer || !fallbacksContainer.parentNode) return;
 
     let card = document.getElementById("ruslan-protocol-card");
     if (!card) {
@@ -121,15 +143,9 @@
       card.id = "ruslan-protocol-card";
       card.className = "module-card";
       card.style.cssText =
-        "border: 1px solid rgba(255, 77, 148, 0.5); box-shadow: 0 0 22px rgba(255, 77, 148, 0.14); margin-bottom: 18px;";
-
-      const fbHeader = fallbacksContainer.previousElementSibling;
-      if (fbHeader && fbHeader.tagName === "H2") {
-        fallbacksContainer.parentNode.insertBefore(card, fbHeader);
-      } else {
-        fallbacksContainer.parentNode.insertBefore(card, fallbacksContainer);
-      }
+        "border: 1px solid rgba(255, 77, 148, 0.5); box-shadow: 0 0 22px rgba(255, 77, 148, 0.14); margin-top: 14px; margin-bottom: 18px;";
     }
+    placeRuslanCard(card);
 
     const metrics = calcRuslanMetrics();
     const color = typeof getColorByPercent === "function" ? getColorByPercent(metrics.pct) : "#ff4d94";
@@ -305,6 +321,7 @@
     window.loadState._friendWrapped = true;
   }
 
-  window.addEventListener("load", () => setTimeout(bootFriend, 300));
-  setTimeout(bootFriend, 1200);
+  window.addEventListener("load", () => setTimeout(bootFriend, 350));
+  setTimeout(bootFriend, 900);
+  setTimeout(bootFriend, 1800);
 })();
