@@ -9,6 +9,7 @@
     if (!state.departureDate) state.departureDate = "2027-06-20";
     if (!state.focusTaskId) state.focusTaskId = "";
     if (!state.taskDeadlines || typeof state.taskDeadlines !== "object") state.taskDeadlines = {};
+    if (typeof state.nikitaCollapsed !== "boolean") state.nikitaCollapsed = false;
 
     function syncCustomTasksToAppData() {
       APP_DATA.modules.forEach((mod) => {
@@ -205,6 +206,66 @@
       }
     }
 
+    function renderNikitaMasterWrapper() {
+      const container = document.getElementById("modules-container");
+      if (!container) return;
+
+      const metrics = typeof calcMetrics === "function" ? calcMetrics() : { totalPct: 0, completedTasks: 0, totalTasks: 59 };
+      const pct = metrics.totalPct || 0;
+      const color = typeof getColorByPercent === "function" ? getColorByPercent(pct) : "#00f0ff";
+      const miniCirc = 138.2;
+      const offset = miniCirc - (pct / 100) * miniCirc;
+      const isCollapsed = !!state.nikitaCollapsed;
+
+      let wrapper = document.getElementById("nikita-protocol-wrapper");
+      if (!wrapper) {
+        wrapper = document.createElement("div");
+        wrapper.id = "nikita-protocol-wrapper";
+        wrapper.className = "module-card";
+        wrapper.style.cssText =
+          "border:1px solid rgba(0, 240, 255, 0.45); box-shadow: 0 0 22px rgba(0, 240, 255, 0.12); margin-bottom: 14px;";
+        container.parentNode.insertBefore(wrapper, container);
+      }
+
+      wrapper.innerHTML = `
+        <div class="module-header" id="nikita-protocol-header" style="cursor:pointer;">
+          <div class="mod-left">
+            <div class="mini-ring-wrap">
+              <svg class="ring-svg" viewBox="0 0 54 54">
+                <circle class="mini-ring-bg" cx="27" cy="27" r="22" />
+                <circle class="mini-ring-fg" cx="27" cy="27" r="22" style="stroke:${color}; stroke-dashoffset:${offset};" />
+              </svg>
+              <div class="mini-ring-text" style="color:${color}">${Math.round(pct)}%</div>
+            </div>
+            <div>
+              <div class="mod-title" style="color:#00f0ff;">ПРОТОКОЛ НИКИТА: Основной маршрут (7 модулей)</div>
+              <div class="mod-meta">Тюмень → Yessenov University → Флот Каспия → США • Закрыто шагов: <b>${metrics.completedTasks} / ${metrics.totalTasks}</b></div>
+            </div>
+          </div>
+          <span style="color:var(--neon-cyan); font-weight:700; font-size:0.85rem;">${isCollapsed ? "▼ РАЗВЕРНУТЬ" : "▲ СВЕРНУТЬ"}</span>
+        </div>
+        <div id="nikita-protocol-body" class="module-body" style="display:${isCollapsed ? "none" : "flex"}; flex-direction:column; gap:12px;"></div>
+      `;
+
+      const body = document.getElementById("nikita-protocol-body");
+      if (body && container.parentNode !== body) {
+        body.appendChild(container);
+      }
+
+      const activeFb = APP_DATA.fallbacks && APP_DATA.fallbacks.some((f) => state.activeFallbacks && state.activeFallbacks[f.id]);
+      wrapper.style.display = activeFb ? "none" : "block";
+
+      const hdr = document.getElementById("nikita-protocol-header");
+      if (hdr) {
+        hdr.onclick = () => {
+          state.nikitaCollapsed = !state.nikitaCollapsed;
+          if (typeof playBeep === "function") playBeep(520, 0.08);
+          if (typeof scheduleSave === "function") scheduleSave();
+          renderNikitaMasterWrapper();
+        };
+      }
+    }
+
     function enhanceRenderedModules() {
       const container = document.getElementById("modules-container");
       if (!container) return;
@@ -334,6 +395,7 @@
         }
       });
 
+      renderNikitaMasterWrapper();
       renderHeroBar();
     }
 
@@ -355,6 +417,7 @@
         if (!Array.isArray(state.customTasks)) state.customTasks = [];
         if (!state.departureDate) state.departureDate = "2027-06-20";
         if (!state.taskDeadlines || typeof state.taskDeadlines !== "object") state.taskDeadlines = {};
+        if (typeof state.nikitaCollapsed !== "boolean") state.nikitaCollapsed = false;
         syncCustomTasksToAppData();
         if (typeof renderModulesOnly === "function") renderModulesOnly();
         if (typeof updateHeroUI === "function" && typeof calcMetrics === "function") {
