@@ -109,29 +109,30 @@
     renderRuslanProtocol();
   }
 
-  function placeRuslanCard(card) {
-    const roadmap = document.getElementById("tab-roadmap");
-    const modulesContainer = document.getElementById("modules-container");
-    const nikitaWrapper = document.getElementById("nikita-master-card") || document.getElementById("nikita-plan-card");
-    const divider = roadmap ? roadmap.querySelector(".fallback-divider") : null;
+  function placeCardAboveDivider(card) {
+    const tabRoadmap = document.getElementById("tab-roadmap");
+    const fallbacksContainer = document.getElementById("fallbacks-container");
+    const divider = document.querySelector(".fallback-divider");
 
-    if (nikitaWrapper && nikitaWrapper.parentNode) {
-      if (nikitaWrapper.nextSibling !== card) {
-        nikitaWrapper.parentNode.insertBefore(card, nikitaWrapper.nextSibling);
-      }
-      return;
-    }
-    if (modulesContainer && modulesContainer.parentNode) {
-      if (modulesContainer.nextSibling !== card) {
-        modulesContainer.parentNode.insertBefore(card, modulesContainer.nextSibling);
-      }
-      return;
-    }
     if (divider && divider.parentNode) {
-      if (divider.previousSibling !== card) {
+      if (card.nextSibling !== divider) {
         divider.parentNode.insertBefore(card, divider);
       }
+      return true;
     }
+    if (fallbacksContainer && fallbacksContainer.parentNode) {
+      const prev = fallbacksContainer.previousElementSibling;
+      const target = prev && prev.classList && prev.classList.contains("fallback-divider") ? prev : fallbacksContainer;
+      if (card.nextSibling !== target) {
+        fallbacksContainer.parentNode.insertBefore(card, target);
+      }
+      return true;
+    }
+    if (tabRoadmap) {
+      tabRoadmap.appendChild(card);
+      return true;
+    }
+    return false;
   }
 
   function renderRuslanProtocol() {
@@ -143,9 +144,10 @@
       card.id = "ruslan-protocol-card";
       card.className = "module-card";
       card.style.cssText =
-        "border: 1px solid rgba(255, 77, 148, 0.5); box-shadow: 0 0 22px rgba(255, 77, 148, 0.14); margin-top: 14px; margin-bottom: 18px;";
+        "border: 1px solid rgba(255, 77, 148, 0.55); box-shadow: 0 0 22px rgba(255, 77, 148, 0.16); margin-top: 14px; margin-bottom: 18px;";
     }
-    placeRuslanCard(card);
+
+    if (!placeCardAboveDivider(card)) return;
 
     const metrics = calcRuslanMetrics();
     const color = typeof getColorByPercent === "function" ? getColorByPercent(metrics.pct) : "#ff4d94";
@@ -311,6 +313,15 @@
     renderRuslanProtocol();
   }
 
+  if (typeof renderModulesOnly === "function" && !renderModulesOnly._friendWrapped) {
+    const origRender = renderModulesOnly;
+    window.renderModulesOnly = function () {
+      origRender.apply(this, arguments);
+      renderRuslanProtocol();
+    };
+    window.renderModulesOnly._friendWrapped = true;
+  }
+
   if (typeof loadState === "function" && !loadState._friendWrapped) {
     const origLoad = loadState;
     window.loadState = async function () {
@@ -321,7 +332,15 @@
     window.loadState._friendWrapped = true;
   }
 
-  window.addEventListener("load", () => setTimeout(bootFriend, 350));
+  setInterval(() => {
+    const card = document.getElementById("ruslan-protocol-card");
+    if (!card) {
+      renderRuslanProtocol();
+    } else {
+      placeCardAboveDivider(card);
+    }
+  }, 800);
+
+  window.addEventListener("load", () => setTimeout(bootFriend, 250));
   setTimeout(bootFriend, 900);
-  setTimeout(bootFriend, 1800);
 })();
